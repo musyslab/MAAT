@@ -1,6 +1,7 @@
 // StudentModuleList.tsx: Displays the student module calendar and opens available module details.
 import { CSSProperties, KeyboardEvent, useEffect, useMemo, useState } from "react"
 import axios from "axios"
+import { API_BASE_PATH } from "../../api"
 import { Helmet } from "react-helmet"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import {
@@ -237,7 +238,7 @@ export default function StudentModuleList() {
 
         axios
             .get<ClassAccessResponse>(
-                `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${classId}`,
+                `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                 {
                     headers: authHeader(),
                     params: {
@@ -268,7 +269,7 @@ export default function StudentModuleList() {
         setErrorMessage("")
 
         axios
-            .get(`${import.meta.env.VITE_API_URL}/assignment_tracking/get_modules_by_class_id_student?id=${classId}`, {
+            .get(`${API_BASE_PATH}/assignment_tracking/get_modules_by_class_id_student?id=${classId}`, {
                 headers: authHeader()
             })
             .then((res) => {

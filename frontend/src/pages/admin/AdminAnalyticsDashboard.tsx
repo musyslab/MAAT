@@ -1,6 +1,7 @@
 // AdminAnalyticsDashboard.tsx: Builds the class progress dashboard, including filters and module visibility controls.
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -23,8 +24,6 @@ import LoadingAnimation from "../components/LoadingAnimation";
 import "../../styling/Selection.scss";
 import "../../styling/AdminAnalyticsDashboard.scss";
 
-// Uses the API base URL configured for this deployment.
-const API_URL = import.meta.env.VITE_API_URL;
 const TEST_USER_ID = -1;
 
 // Describes the route params data expected by this file.
@@ -476,7 +475,7 @@ export default function AdminAnalyticsDashboard() {
             try {
                 // Fetches the server data needed for this operation.
                 const classResponse = await axios.get<ClassAccessResponse>(
-                    `${API_URL}/classes/validate_class_access/${classId}`,
+                    `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                     {
                         headers: authHeaders(),
                         params: {
@@ -517,7 +516,7 @@ export default function AdminAnalyticsDashboard() {
             try {
                 // Fetches the server data needed for this operation.
                 const dashboardResponse = await axios.get(
-                    `${API_URL}/analytics-dashboard/analytics_dashboard`,
+                    `${API_BASE_PATH}/analytics-dashboard/analytics_dashboard`,
                     {
                         headers: authHeaders(),
                         params: { class_id: classId, include_test_user: true },
@@ -943,7 +942,7 @@ export default function AdminAnalyticsDashboard() {
 
         try {
             await axios.post(
-                `${API_URL}/assignment_permissions/set_student_module_visibility`,
+                `${API_BASE_PATH}/assignment_permissions/set_student_module_visibility`,
                 {
                     class_id: classId,
                     student_id: userId,
@@ -996,7 +995,7 @@ export default function AdminAnalyticsDashboard() {
         try {
             // Sends this operation and its payload to the server.
             const response = await axios.post(
-                `${API_URL}/assignment_permissions/set_module_visibility_for_all`,
+                `${API_BASE_PATH}/assignment_permissions/set_module_visibility_for_all`,
                 {
                     class_id: classId,
                     module_id: moduleId,

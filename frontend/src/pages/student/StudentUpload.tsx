@@ -1,6 +1,7 @@
 // StudentUpload.tsx: Manages file selection, program execution, submission history, cooldowns, and student feedback.
 import React, { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import MenuComponent from "../components/MenuComponent";
 import StarSpendingInfo from "../components/StarSpendingInfo";
 import ErrorMessage from "../components/ErrorMessage";
@@ -501,7 +502,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       const isCurrent = beginScopedRequest("modulePresentation");
       axios
         .get(
-          `${import.meta.env.VITE_API_URL}/assignment_tracking/get_modules_by_class_id_student?id=${cid}`,
+          `${API_BASE_PATH}/assignment_tracking/get_modules_by_class_id_student?id=${cid}`,
           {
             headers: authHeader(),
           },
@@ -774,7 +775,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     const isCurrent = beginScopedRequest("uploadState");
 
     axios
-      .get(`${import.meta.env.VITE_API_URL}/upload/student_upload_state`, {
+      .get(`${API_BASE_PATH}/upload/student_upload_state`, {
         headers: authHeader(),
         params: scope,
       })
@@ -829,7 +830,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     const isCurrent = beginScopedRequest("incentives");
 
     axios
-      .get(`${import.meta.env.VITE_API_URL}/submissions/incentive_state`, {
+      .get(`${API_BASE_PATH}/submissions/incentive_state`, {
         headers: authHeader(),
         params: scope,
       })
@@ -875,7 +876,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     const isCurrent = beginScopedRequest("officeHours");
 
     axios
-      .get(`${import.meta.env.VITE_API_URL}/office_hours/office_hours_student_status`, {
+      .get(`${API_BASE_PATH}/office_hours/office_hours_student_status`, {
         headers: authHeader(),
         params: {
           class_id: cid,
@@ -910,7 +911,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
     axios
       .post(
-        `${import.meta.env.VITE_API_URL}/submissions/skip_submission_cooldown`,
+        `${API_BASE_PATH}/submissions/skip_submission_cooldown`,
         scope,
         { headers: authHeader() },
       )
@@ -1039,7 +1040,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
     const isCurrent = beginScopedRequest("pastSubmissions");
     return axios
-      .get(`${import.meta.env.VITE_API_URL}/assignment_tracking/past_submissions`, {
+      .get(`${API_BASE_PATH}/assignment_tracking/past_submissions`, {
         headers: authHeader(),
       })
       .then((res) => {
@@ -1216,7 +1217,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
     axios
       .get(
-        `${import.meta.env.VITE_API_URL}/assignment_materials/getAssignmentDescription`,
+        `${API_BASE_PATH}/assignment_materials/getAssignmentDescription`,
         {
           headers: authHeader(),
           params: {
@@ -1290,7 +1291,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       : { project_id, preview: 1 };
 
     axios
-      .get(`${import.meta.env.VITE_API_URL}/assignment_materials/get_module_presentation`, {
+      .get(`${API_BASE_PATH}/assignment_materials/get_module_presentation`, {
         headers: authHeader(),
         params,
         responseType: "blob",
@@ -1393,7 +1394,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     let cancelled = false;
 
     axios
-      .get(`${import.meta.env.VITE_API_URL}/python_ide/python_ide_context`, {
+      .get(`${API_BASE_PATH}/python_ide/python_ide_context`, {
         headers: authHeader(),
         params: {
           class_id: cid,
@@ -1457,7 +1458,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
     axios
       .get(
-        `${import.meta.env.VITE_API_URL}/submissions/get_testcase_errors?class_id=${cid}&id=${encodeURIComponent(String(previousSubmissionId))}${qs}`,
+        `${API_BASE_PATH}/submissions/get_testcase_errors?class_id=${cid}&id=${encodeURIComponent(String(previousSubmissionId))}${qs}`,
         { headers: authHeader() },
       )
       .then((res) => {
@@ -1513,7 +1514,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     const isCurrent = beginScopedRequest("checkpointLabel");
     axios
       .get(
-        `${import.meta.env.VITE_API_URL}/assignment_tracking/list_checkpoints_student?project_id=${project_id}`,
+        `${API_BASE_PATH}/assignment_tracking/list_checkpoints_student?project_id=${project_id}`,
         { headers: authHeader() },
       )
       .then((res) => {
@@ -1581,7 +1582,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
       axios
         .get(
-          `${import.meta.env.VITE_API_URL}/submissions/get_submission_details?class_id=${cid}`,
+          `${API_BASE_PATH}/submissions/get_submission_details?class_id=${cid}`,
           {
             headers: authHeader(),
           },
@@ -1624,7 +1625,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
     // Sends this operation and its payload to the server.
     const response = await axios.post(
-      `${import.meta.env.VITE_API_URL}/python_ide/run_python_from_ide`,
+      `${API_BASE_PATH}/python_ide/run_python_from_ide`,
       {
         class_id: cid,
         project_id,
@@ -1741,7 +1742,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     }
 
     axios
-      .post(`${import.meta.env.VITE_API_URL}/upload/file_upload`, formData, {
+      .post(`${API_BASE_PATH}/upload/file_upload`, formData, {
         headers: authHeader(),
       })
       .then((res) => {

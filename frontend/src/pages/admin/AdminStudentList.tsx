@@ -2,6 +2,7 @@
 // Replace frontend/src/pages/admin/AdminStudentList.tsx.
 import React, { Component, CSSProperties } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { Helmet } from 'react-helmet'
 import { Link, useParams } from 'react-router-dom'
 import MenuComponent from '../components/MenuComponent'
@@ -154,7 +155,7 @@ class StudentListInternal extends Component<StudentListProps, StudentListState> 
     }
     async downloadProjectGrades() {
         try {
-            const url = `${import.meta.env.VITE_API_URL}/submissions/export_project_grades?project_id=${this.props.project_id}${this.props.isCheckpoint ? `&checkpoint=true${this.props.checkpoint_id ? `&checkpoint_id=${this.props.checkpoint_id}` : ''}` : ''}`
+            const url = `${API_BASE_PATH}/submissions/export_project_grades?project_id=${this.props.project_id}${this.props.isCheckpoint ? `&checkpoint=true${this.props.checkpoint_id ? `&checkpoint_id=${this.props.checkpoint_id}` : ''}` : ''}`
             // Fetches the server data needed for this operation.
             const res = await axios.get<Blob>(url, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
@@ -179,7 +180,7 @@ class StudentListInternal extends Component<StudentListProps, StudentListState> 
     async downloadStudentCode(row: Row) {
         try {
             if (row.subid === -1) return
-            const url = `${import.meta.env.VITE_API_URL}/submissions/codefinder?id=${row.subid}&class_id=${row.classId}`
+            const url = `${API_BASE_PATH}/submissions/codefinder?id=${row.subid}&class_id=${row.classId}`
             // Fetches the server data needed for this operation.
             const res = await axios.get<Blob>(url, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
@@ -226,7 +227,7 @@ class StudentListInternal extends Component<StudentListProps, StudentListState> 
         const projectId = this.props.project_id
         // Sends this operation and its payload to the server.
         const submissionsRequest = axios.post(
-            import.meta.env.VITE_API_URL + `/submissions/recentsubproject`,
+            API_BASE_PATH + `/submissions/recentsubproject`,
             {
                 project_id: this.props.project_id,
                 checkpoint: this.props.isCheckpoint,
@@ -242,7 +243,7 @@ class StudentListInternal extends Component<StudentListProps, StudentListState> 
         );
         // Fetches the server data needed for this operation.
         const projectInfoRequest = axios.get(
-            import.meta.env.VITE_API_URL +
+            API_BASE_PATH +
             `/assignment_tracking/get_project?id=${this.props.project_id}` +
             `${this.props.isCheckpoint && this.props.checkpoint_id ? `&checkpoint_id=${this.props.checkpoint_id}` : ''}`,
             {
@@ -339,7 +340,7 @@ class StudentListInternal extends Component<StudentListProps, StudentListState> 
     handleUnlockClick = (UserId: number) => {
         axios
             .post(
-                import.meta.env.VITE_API_URL + `/assignment_tracking/unlockStudentAccount`,
+                API_BASE_PATH + `/assignment_tracking/unlockStudentAccount`,
                 { UserId },
                 {
                     headers: {

@@ -1,5 +1,6 @@
 // ErrorComponent.tsx: Renders the error component interface and coordinates its local data and interactions.
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import React, { Component, PropsWithChildren } from 'react'
 import CriticalErrorPage from './CriticalErrorPage'
 
@@ -20,7 +21,7 @@ class ErrorBoundary extends Component<PropsWithChildren, ErrorMessageState> {
     }
 
     componentDidCatch(_error: Error, errorInfo: React.ErrorInfo) {
-        axios.post(import.meta.env.VITE_API_URL + `/error/log_error`, { location: window.location.href, error_stack: JSON.stringify(errorInfo) }, {
+        axios.post(API_BASE_PATH + `/error/log_error`, { location: window.location.href, error_stack: JSON.stringify(errorInfo) }, {
             headers: {
                 'Authorization': `Bearer ${localStorage.getItem("AUTOTA_AUTH_TOKEN")}`
             }

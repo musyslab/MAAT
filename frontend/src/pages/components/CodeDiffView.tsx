@@ -2,6 +2,7 @@
 // frontend/src/pages/components/CodeDiffView.tsx
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { diffChars } from 'diff'
 import '../../styling/CodeDiffView.scss'
 import { Highlight, themes, Prism } from 'prism-react-renderer'
@@ -380,7 +381,7 @@ export default function DiffView(props: DiffViewProps) {
         const shouldLogStarted = action === 'Diff Finder'
         if (submissionId <= 0 || classId <= 0) return
         axios.post(
-            `${import.meta.env.VITE_API_URL}/submissions/log_ui_click`,
+            `${API_BASE_PATH}/submissions/log_ui_click`,
             {
                 id: submissionId,
                 class_id: classId,
@@ -490,7 +491,7 @@ export default function DiffView(props: DiffViewProps) {
     const fetchTestcaseDiffPayload = useCallback((signal?: AbortSignal) =>
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/submissions/get_testcase_errors?id=${submissionId}&class_id=${classId}` +
+                `${API_BASE_PATH}/submissions/get_testcase_errors?id=${submissionId}&class_id=${classId}` +
                 `&practice=${isPractice ? 1 : 0}` +
                 (practiceProblemId != null ? `&practice_problem_id=${practiceProblemId}` : ``),
                 {
@@ -550,7 +551,7 @@ export default function DiffView(props: DiffViewProps) {
         const controller = new AbortController()
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/submissions/testcase_inputs`,
+                `${API_BASE_PATH}/submissions/testcase_inputs`,
                 {
                     signal: controller.signal,
                     params: {
@@ -622,7 +623,7 @@ export default function DiffView(props: DiffViewProps) {
         const controller = new AbortController()
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/submissions/codefinder?id=${submissionId}&class_id=${classId}&format=json` +
+                `${API_BASE_PATH}/submissions/codefinder?id=${submissionId}&class_id=${classId}&format=json` +
                 `&practice=${isPractice ? 1 : 0}` +
                 (practiceProblemId != null ? `&practice_problem_id=${practiceProblemId}` : ``),
                 { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` }, signal: controller.signal }
@@ -772,7 +773,7 @@ export default function DiffView(props: DiffViewProps) {
 
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/submissions/testcase_inputs`,
+                `${API_BASE_PATH}/submissions/testcase_inputs`,
                 {
                     submission_id: submissionId,
                     class_id: classId,

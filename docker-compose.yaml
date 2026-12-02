@@ -51,6 +51,7 @@ services:
       dockerfile: Dockerfile
     environment:
       BROWSER: "none"
+      API_PROXY_TARGET: ${API_PROXY_TARGET:-http://backend:5000}
     volumes:
       - ./frontend:/app
       - /app/node_modules

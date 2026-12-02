@@ -4,6 +4,7 @@ import MenuComponent from '../components/MenuComponent'
 import { Helmet } from 'react-helmet'
 import { useParams, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import '../../styling/AdminProjectManage.scss'
 import '../../styling/FileUploadCommon.scss'
 import DirectoryBreadcrumbs from '../components/DirectoryBreadcrumbs'
@@ -198,7 +199,6 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         }
     }, [modalOpen, previewOpen])
 
-    const API = import.meta.env.VITE_API_URL
     const authHeader = { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` }
     const isPractice = !!practiceMode
     const practiceProblemId = isPractice && checkpoint_id ? Number(checkpoint_id) : null
@@ -342,7 +342,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         await Promise.all(
             javaNames.map(async (name) => {
                 try {
-                    const url = new URL(`${API}/assignment_materials/get_source_file`)
+                    const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
                     url.searchParams.set('project_id', String(project_id))
                     url.searchParams.set('relpath', name)
                     url.searchParams.set('practice', isPractice ? 'true' : 'false')
@@ -364,7 +364,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL +
+                API_BASE_PATH +
                 `/assignment_materials/list_solution_files?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
 
                 { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
@@ -456,7 +456,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
             const parts = await Promise.all(
                 serverSolutionFileNames.map(async (name) => {
-                    const url = new URL(`${API}/assignment_materials/get_source_file`)
+                    const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
                     url.searchParams.set('project_id', String(project_id))
                     url.searchParams.set('relpath', name)
                     url.searchParams.set('practice', isPractice ? 'true' : 'false')
@@ -479,7 +479,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     async function fetchServerFileList(): Promise<string[]> {
 
         const res = await fetch(
-            `${API}/assignment_materials/list_source_files?project_id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+            `${API_BASE_PATH}/assignment_materials/list_source_files?project_id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
             { headers: authHeader }
         )
 
@@ -492,7 +492,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
     // Opens server preview for this view.
     async function openServerPreview(relpath?: string) {
-        const url = new URL(`${API}/assignment_materials/get_source_file`)
+        const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
         url.searchParams.set('project_id', String(project_id))
         if (relpath) url.searchParams.set('relpath', relpath)
 
@@ -581,11 +581,11 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
                 // Fetches the server data needed for this operation.
                 const [tcRes, projRes] = await Promise.all([
                     axios.get(
-                        `${import.meta.env.VITE_API_URL}/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+                        `${API_BASE_PATH}/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
                         { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
                     ),
                     axios.get(
-                        `${import.meta.env.VITE_API_URL}/assignment_tracking/get_project?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+                        `${API_BASE_PATH}/assignment_tracking/get_project?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
                         { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
                     ),
                 ])
@@ -702,7 +702,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         formData.append('id', test.id.toString())
 
         axios
-            .post(import.meta.env.VITE_API_URL + `/assignment_materials/remove_testcase`, formData, {
+            .post(API_BASE_PATH + `/assignment_materials/remove_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(function () {
@@ -718,7 +718,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     // Helper for reloadtests used by this component.
     function reloadtests() {
         return axios
-            .get(import.meta.env.VITE_API_URL + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
+            .get(API_BASE_PATH + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(res => {
@@ -748,7 +748,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
                 formData.append('checkpoint_id', String(practiceProblemId))
             }
 
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/json_add_testcases`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/json_add_testcases`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -783,7 +783,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             setSubmittingProject(true)
             // Sends this operation and its payload to the server.
             const conflictCheck = await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/check_time_conflict`,
+                `${API_BASE_PATH}/assignment_setup/check_time_conflict`,
                 {
                     project_id: project_id,
                     class_id: classId,
@@ -819,7 +819,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             formData.append('practice_problems_enabled', 'true')
 
             // Sends this operation and its payload to the server.
-            const res = await axios.post(`${import.meta.env.VITE_API_URL}/assignment_setup/create_project`, formData, {
+            const res = await axios.post(`${API_BASE_PATH}/assignment_setup/create_project`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             const newId = res.data
@@ -873,7 +873,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             formData.append('module_id', moduleId.toString())
             formData.append('practice_problems_enabled', 'true')
 
-            await axios.post(`${import.meta.env.VITE_API_URL}/assignment_setup/edit_project`, formData, {
+            await axios.post(`${API_BASE_PATH}/assignment_setup/edit_project`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -931,7 +931,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
         try {
             setSubmittingTestcase(true)
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/add_or_update_testcase`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/add_or_update_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             await reloadtests()
@@ -1023,7 +1023,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
 
             const url =
-                `${import.meta.env.VITE_API_URL}/assignment_materials/getAssignmentDescription?project_id=${project_id}` +
+                `${API_BASE_PATH}/assignment_materials/getAssignmentDescription?project_id=${project_id}` +
                 `&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`
 
             // Fetches the server data needed for this operation.
@@ -1068,7 +1068,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             try {
                 setSubmittingProject(true)
                 await axios.post(
-                    `${import.meta.env.VITE_API_URL}/assignment_setup/rename_checkpoint`,
+                    `${API_BASE_PATH}/assignment_setup/rename_checkpoint`,
                     {
                         project_id,
                         checkpoint_id: practiceProblemId,
@@ -1107,7 +1107,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             formData.append('name', ProjectName)
             if (SolutionFiles.length > 0) formData.append('language', ProjectLanguage)
 
-            await axios.post(`${import.meta.env.VITE_API_URL}/assignment_materials/edit_checkpoint_project_files`, formData, {
+            await axios.post(`${API_BASE_PATH}/assignment_materials/edit_checkpoint_project_files`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -1264,7 +1264,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
         try {
             setSubmittingTestcase(true)
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/add_or_update_testcase`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/add_or_update_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             await reloadtests()
@@ -1280,7 +1280,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     // Builds the JSON representation of the current test cases.
     function get_testcase_json() {
         axios
-            .get(import.meta.env.VITE_API_URL + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
+            .get(API_BASE_PATH + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(res => {
@@ -1350,7 +1350,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
             setReorderingTestcases(true)
             await axios.post(
-                import.meta.env.VITE_API_URL + `/assignment_materials/reorder_testcases`,
+                API_BASE_PATH + `/assignment_materials/reorder_testcases`,
                 formData,
                 { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
             )

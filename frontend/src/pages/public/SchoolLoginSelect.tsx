@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { Navigate, useNavigate } from "react-router-dom";
 
@@ -25,7 +26,6 @@ function providerLabel(provider: OAuthProvider): string {
 
 // Renders the school login select interface and coordinates its local data and interactions.
 function SchoolLoginSelect() {
-  const apiBase = (import.meta.env.VITE_API_URL as string) || "";
   const navigate = useNavigate();
 
   // Keeps the values that drive this component’s display and user interactions in React state.
@@ -47,7 +47,7 @@ function SchoolLoginSelect() {
     let isMounted = true;
 
     axios
-      .get(`${apiBase}/schools/get_school_login_options`)
+      .get(`${API_BASE_PATH}/schools/get_school_login_options`)
       .then((res) => {
         if (!isMounted) {
           return;
@@ -74,7 +74,7 @@ function SchoolLoginSelect() {
     return () => {
       isMounted = false;
     };
-  }, [apiBase]);
+  }, []);
 
   // Recomputes selected school only when its dependencies change.
   const selectedSchool = useMemo(

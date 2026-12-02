@@ -11,7 +11,10 @@ RUN npm run build
 FROM nginx:stable-alpine
 
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/nginx.conf
+ENV API_PROXY_TARGET=http://backend:5000 \
+    NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx \
+    NGINX_ENVSUBST_FILTER=^API_PROXY_TARGET$
+COPY nginx.conf /etc/nginx/templates/nginx.conf.template
 
 EXPOSE 3000
 

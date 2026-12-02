@@ -8,6 +8,7 @@ import {
     useState,
 } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -316,7 +317,7 @@ export default function AdminModuleDetails() {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get<ClassAccessResponse>(
-                `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${classId}`,
+                `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                 {
                     headers: authHeader(),
                     params: {
@@ -346,8 +347,8 @@ export default function AdminModuleDetails() {
         }
 
         const url = routeModuleId
-            ? `${import.meta.env.VITE_API_URL}/assignment_tracking/get_module_overview?module_id=${routeModuleId}`
-            : `${import.meta.env.VITE_API_URL}/assignment_tracking/get_module_overview?project_id=${routeProjectId}`;
+            ? `${API_BASE_PATH}/assignment_tracking/get_module_overview?module_id=${routeModuleId}`
+            : `${API_BASE_PATH}/assignment_tracking/get_module_overview?project_id=${routeProjectId}`;
 
         try {
             // Fetches the server data needed for this operation.
@@ -397,7 +398,7 @@ export default function AdminModuleDetails() {
             setPresentationMessage("");
             // Sends this operation and its payload to the server.
             const res = await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_materials/save_module_presentation`,
+                `${API_BASE_PATH}/assignment_materials/save_module_presentation`,
                 formData,
                 { headers: authHeader() },
             );
@@ -439,7 +440,7 @@ export default function AdminModuleDetails() {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                `${import.meta.env.VITE_API_URL}/assignment_materials/get_module_presentation`,
+                `${API_BASE_PATH}/assignment_materials/get_module_presentation`,
                 {
                     headers: authHeader(),
                     params: { module_id: module.Id },
@@ -669,7 +670,7 @@ export default function AdminModuleDetails() {
         try {
             setSavingProjectName(true);
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/update_project_name`,
+                `${API_BASE_PATH}/assignment_setup/update_project_name`,
                 {
                     project_id: project.Id,
                     name: trimmed,
@@ -736,7 +737,7 @@ export default function AdminModuleDetails() {
         try {
             setSavingPracticeNameId(practiceProblemId);
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/update_checkpoint_name`,
+                `${API_BASE_PATH}/assignment_setup/update_checkpoint_name`,
                 {
                     checkpoint_id: practiceProblemId,
                     name: trimmed,
@@ -823,7 +824,7 @@ export default function AdminModuleDetails() {
             const orderedIds = checkpointDrafts.map((pp) => pp.id);
 
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/reorder_checkpoints`,
+                `${API_BASE_PATH}/assignment_setup/reorder_checkpoints`,
                 {
                     project_id: project.Id,
                     ordered_ids: orderedIds,
@@ -869,7 +870,7 @@ export default function AdminModuleDetails() {
         try {
             setAddingCheckpoint(true);
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/create_checkpoint`,
+                `${API_BASE_PATH}/assignment_setup/create_checkpoint`,
                 {
                     project_id: project.Id,
                     name: generatedName,
@@ -913,7 +914,7 @@ export default function AdminModuleDetails() {
         try {
             setDeletingCheckpointId(practiceProblemId);
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/delete_checkpoint`,
+                `${API_BASE_PATH}/assignment_setup/delete_checkpoint`,
                 {
                     checkpoint_id: practiceProblemId,
                 },

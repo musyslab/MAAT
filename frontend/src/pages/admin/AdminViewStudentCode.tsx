@@ -2,6 +2,7 @@
 // frontend/src/pages/admin/AdminViewStudentCode.tsx
 import { useEffect, useState } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { useLocation, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet'
 import MenuComponent from '../components/MenuComponent'
@@ -66,7 +67,7 @@ export function AdminViewStudentCode() {
         if (submissionId < 0 || pid < 0) return
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/submissions/recentsubproject`,
+                `${API_BASE_PATH}/submissions/recentsubproject`,
                 {
                     project_id: pid,
                     checkpoint: isCheckpoint,
@@ -96,7 +97,7 @@ export function AdminViewStudentCode() {
         if (pid < 0) return
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/assignment_tracking/get_project?id=${pid}${isCheckpoint && checkpointId ? `&checkpoint_id=${checkpointId}` : ''
+                `${API_BASE_PATH}/assignment_tracking/get_project?id=${pid}${isCheckpoint && checkpointId ? `&checkpoint_id=${checkpointId}` : ''
                 }`,
                 {
                     headers: {

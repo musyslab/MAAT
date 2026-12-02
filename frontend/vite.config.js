@@ -8,7 +8,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 3000,             // match your old dev port if desired
-    open: true
+    open: true,
+    proxy: {
+      '/api': process.env.API_PROXY_TARGET || 'http://localhost:5000'
+    }
   },
   build: {
     outDir: 'dist',         // Vite’s default

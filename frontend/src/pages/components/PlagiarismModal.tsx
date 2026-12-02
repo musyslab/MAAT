@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { diffChars, diffLines } from 'diff'
 import '../../styling/PlagiarismModal.scss'
 
@@ -209,7 +210,7 @@ export default function PlagiarismModal(props: Props) {
         const p = initialProps.current
         try {
             // Sends this operation and its payload to the server.
-            const response = await axios.post<Report>(`${import.meta.env.VITE_API_URL}/plagiarism/run_plagiarism`, {
+            const response = await axios.post<Report>(`${API_BASE_PATH}/plagiarism/run_plagiarism`, {
                 project_id: p.projectId, class_id: p.classId, checkpoint: p.checkpoint,
                 checkpoint_id: p.checkpoint ? p.checkpointId : undefined,
                 student_ids: p.studentIds, rename_identifiers: true,

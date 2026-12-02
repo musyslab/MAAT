@@ -1,9 +1,5 @@
 # MAAT (formerly known as TA-Bot)
 
-This project was originally developed and maintained by Jack Forden and Alex Gebhard.
-
-It is currently maintained by Sam Mazzone.
-
 # How to install MAAT (if on Windows)
 
 ## Install WSL Ubuntu
@@ -28,25 +24,19 @@ Install Docker (Follow instructions at: https://docs.docker.com/engine/install/u
 
 ```git clone https://github.com/musyslab/MAAT.git```
 
-Inside MAAT folder, make file named ```tabot.env``` Enter environment variables.
-
-Go into frontend folder:
-
-```npm install``` 
-
-Still in the frontend folder, create a file named: ```.env```
-
-Add the following line to that file: ```VITE_API_URL=http://localhost:5000/api``` (Or different URL for Production)
+Create `tabot.env` in the MAAT folder. Look at `tabot.env.example` as a reference.
 
 ## Run MAAT
 
-Go up a directory (from the frontend folder) and run:
+From the MAAT folder, run:
 
-```docker compose up```
+```docker compose --env-file tabot.env up```
 
 It will take a while to compile the first time, but once it is ready navigate to the URL:
 
 ```http://localhost:3000/```
+
+The browser sends API requests to `/api` on the frontend's origin. In Compose, Vite forwards them to `http://backend:5000` on the shared network. If you run Flask directly on your development machine on port 5000, run `npm install` and `npm run dev` from `frontend`. Vite then uses `http://localhost:5000` by default.
 
 ## View the local MAAT Database
 

@@ -1,6 +1,7 @@
 // AdminUpload.tsx: Renders the admin upload interface and coordinates its local data and interactions.
 import React, { Component } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { useNavigate, NavigateFunction, useParams } from 'react-router-dom'
 import MenuComponent from '../components/MenuComponent'
 import { Helmet } from 'react-helmet'
@@ -266,7 +267,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get<ClassAccessResponse>(
-                import.meta.env.VITE_API_URL +
+                API_BASE_PATH +
                 `/classes/validate_class_access/${classId}?school_id=${schoolId}&role_context=admin`,
                 { headers: this.authHeaders() }
             )
@@ -288,7 +289,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL + `/upload/total_students?class_id=${classId}`,
+                API_BASE_PATH + `/upload/total_students?class_id=${classId}`,
                 { headers: this.authHeaders() }
             )
 
@@ -340,7 +341,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL + `/assignment_tracking/get_modules_by_class_id?id=${classId}`,
+                API_BASE_PATH + `/assignment_tracking/get_modules_by_class_id?id=${classId}`,
                 { headers: this.authHeaders() }
             )
 
@@ -390,7 +391,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get<UploadTargetsResponse>(
-                import.meta.env.VITE_API_URL + `/upload/available_targets`,
+                API_BASE_PATH + `/upload/available_targets`,
                 {
                     headers: this.authHeaders(),
                     params: {
@@ -633,7 +634,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         }
 
         axios
-            .post(import.meta.env.VITE_API_URL + `/upload/file_upload`, formData, {
+            .post(API_BASE_PATH + `/upload/file_upload`, formData, {
                 headers: this.authHeaders(),
             })
             .then((res) => {
@@ -820,10 +821,10 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
                                                 disabled={!checkpoint.available}
                                             >
                                                 {`Checkpoint ${checkpoint.number}: ${checkpoint.name}${checkpoint.completed
-                                                        ? ' (completed)'
-                                                        : checkpoint.available
-                                                            ? ''
-                                                            : ' (locked)'
+                                                    ? ' (completed)'
+                                                    : checkpoint.available
+                                                        ? ''
+                                                        : ' (locked)'
                                                     }`}
                                             </option>
                                         ))}
