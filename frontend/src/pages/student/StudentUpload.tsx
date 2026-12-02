@@ -10,10 +10,12 @@ import { Helmet } from "react-helmet";
 import { useLocation, useParams } from "react-router-dom";
 import DirectoryBreadcrumbs from "../components/DirectoryBreadcrumbs";
 import DiffView from "../components/CodeDiffView";
-import PythonIDE, {
-  PythonIdeRunRequest,
-  PythonIdeRunResult,
-} from "../components/PythonIDE";
+import IDE, {
+  EditorFile,
+  workspaceError,
+  IDERunRequest,
+  IDERunResult,
+} from "../components/IDE";
 import "../../styling/StudentUpload.scss";
 import "../../styling/FileUploadCommon.scss";
 
@@ -329,15 +331,11 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
   // Keeps the values that drive this component’s display and user interactions in React state.
   const [files, setFiles] = useState<File[]>([]);
-  const [uploadLanguage, setUploadLanguage] = useState<{ scope: string; language: string } | null>(null);
+  const [uploadLanguage, setUploadLanguage] = useState<{ scope: string; language: string; ideEnabled: boolean; allowMultiple: boolean } | null>(null);
   const [mainJavaFileName, setMainJavaFileName] = useState<string>("");
   const [submissionMethod, setSubmissionMethod] =
     useState<SubmissionMethod>("upload");
-  const [pythonIdeEnabled, setPythonIdeEnabled] = useState<boolean>(false);
-  const [pythonFilename, setPythonFilename] = useState<string>("main.py");
-  const [pythonSource, setPythonSource] = useState<string>(
-    "# Write your Python program here\n\n",
-  );
+  const [editorFiles, setEditorFiles] = useState<EditorFile[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error_message, setError_Message] = useState<string>("");
@@ -628,13 +626,15 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     !isAdminPreview && isCoolingDown && cooldownSkipCost > 0 && starBalance >= cooldownSkipCost;
   const assignmentLanguage =
     uploadLanguage?.scope === requestScopeKey ? uploadLanguage.language : "";
+  const editorLanguage = assignmentLanguage === "java" ? "java" : "py";
+  const ideEnabled = uploadLanguage?.scope === requestScopeKey && uploadLanguage.ideEnabled;
   const uploadExtension =
     assignmentLanguage === "py" ? ".py" : assignmentLanguage === "java" ? ".java" : "";
   const uploadUnavailable = Boolean(assignmentLanguage && !uploadExtension);
   const uploadUnavailableMessage = "Uploads are unavailable for this assignment's language.";
   const hasSelectedProgram =
     submissionMethod === "editor"
-      ? pythonIdeEnabled && Boolean(pythonSource.trim())
+      ? ideEnabled && !workspaceError(editorFiles, editorLanguage)
       : !uploadUnavailable && files.length > 0;
   const canSubmit =
     !passedAllTests &&
@@ -1386,7 +1386,6 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
   useEffect(() => {
     if (!Number.isFinite(cid) || cid <= 0 || project_id <= 0) {
       setUploadLanguage(null);
-      setPythonIdeEnabled(false);
       setSubmissionMethod("upload");
       return;
     }
@@ -1394,7 +1393,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     let cancelled = false;
 
     axios
-      .get(`${API_BASE_PATH}/python_ide/python_ide_context`, {
+      .get(`${API_BASE_PATH}/ide/ide_context`, {
         headers: authHeader(),
         params: {
           class_id: cid,
@@ -1405,14 +1404,17 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       .then((res) => {
         if (cancelled) return;
 
-        setUploadLanguage({ scope: requestScopeKey, language: String(res?.data?.language || "") });
-        const enabled = Boolean(res?.data?.python_ide_enabled);
-        setPythonIdeEnabled(enabled);
-
-        const defaultFilename = String(res?.data?.default_filename || "").trim();
-        if (enabled && defaultFilename.toLowerCase().endsWith(".py")) {
-          setPythonFilename(defaultFilename);
-        }
+        const language = String(res.data.language || "");
+        const enabled = Boolean(res.data.ide_enabled) && (language === "py" || language === "java");
+        setUploadLanguage({ scope: requestScopeKey, language, ideEnabled: enabled,
+          allowMultiple: Boolean(res.data.allow_multiple) });
+        setEditorFiles(enabled ? [{
+          id: 1,
+          filename: res.data.default_filename,
+          source: language === "java"
+            ? "public class Main {\n    public static void main(String[] args) {\n        \n    }\n}\n"
+            : "# Write your Python program here\n\n",
+        }] : []);
 
         if (!enabled) {
           setSubmissionMethod("upload");
@@ -1421,7 +1423,6 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       .catch(() => {
         if (cancelled) return;
         setUploadLanguage(null);
-        setPythonIdeEnabled(false);
         setSubmissionMethod("upload");
       });
 
@@ -1615,29 +1616,27 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     setModulePresentationFileName("");
   }
 
-  // Runs the selected Python program and displays its output or input prompt.
-  async function runPythonProgram(
-    runRequest: PythonIdeRunRequest,
-  ): Promise<PythonIdeRunResult> {
-    if (!pythonIdeEnabled) {
-      throw new Error("The Python IDE is not available for this assignment.");
+  // Runs the program in the editor and displays its output or input prompt.
+  async function runEditorProgram(
+    runRequest: IDERunRequest,
+  ): Promise<IDERunResult> {
+    if (!ideEnabled) {
+      throw new Error("The IDE is not available for this assignment.");
     }
 
     // Sends this operation and its payload to the server.
     const response = await axios.post(
-      `${API_BASE_PATH}/python_ide/run_python_from_ide`,
+      `${API_BASE_PATH}/ide/run_from_ide`,
       {
         class_id: cid,
         project_id,
         checkpoint_id: isCheckpoint ? checkpointId : null,
-        filename: runRequest.filename,
-        source: runRequest.source,
-        stdin: runRequest.stdin,
+        ...runRequest,
       },
       { headers: authHeader() },
     );
 
-    return response.data as PythonIdeRunResult;
+    return response.data as IDERunResult;
   }
 
   // Handles submit for this view.
@@ -1669,32 +1668,24 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       return;
     }
 
-    if (submissionMethod === "editor" && !pythonIdeEnabled) {
-      setError_Message("The Python IDE is not available for this assignment.");
+    if (submissionMethod === "editor" && !ideEnabled) {
+      setError_Message("The IDE is not available for this assignment.");
       setIsErrorMessageHidden(false);
       return;
     }
 
-    const editorFilename = pythonFilename.trim();
-
-    if (
-      submissionMethod === "editor" &&
-      (!/^[^\\/:*?"<>|]+\.py$/i.test(editorFilename))
-    ) {
-      setError_Message("The Python program file name must end in .py.");
-      setIsErrorMessageHidden(false);
-      return;
-    }
-
-    if (submissionMethod === "editor" && !pythonSource.trim()) {
-      setError_Message("Enter Python code before submitting the program.");
-      setIsErrorMessageHidden(false);
-      return;
+    if (submissionMethod === "editor") {
+      const error = workspaceError(editorFiles, editorLanguage);
+      if (error) {
+        setError_Message(error);
+        setIsErrorMessageHidden(false);
+        return;
+      }
     }
 
     const submissionFiles =
       submissionMethod === "editor"
-        ? [new File([pythonSource], editorFilename, { type: "text/x-python" })]
+        ? editorFiles.map(file => new File([file.source], file.filename.trim(), { type: "text/plain" }))
         : files;
 
     if (submissionFiles.length === 0) {
@@ -2462,7 +2453,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                   className={`upload-form ${isLoading ? "is-loading" : ""}`}
                   onSubmit={handleSubmit}
                 >
-                  {pythonIdeEnabled ? (
+                  {ideEnabled ? (
                     <fieldset className="student-upload-program-source">
                       <legend className="student-upload-program-source__legend">
                         Choose how to provide your program
@@ -2488,21 +2479,22 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                             setIsErrorMessageHidden(true);
                           }}
                         >
-                          Write Python
+                          Write {editorLanguage === "java" ? "Java" : "Python"}
                         </button>
                       </div>
                     </fieldset>
                   ) : null}
 
                   <div className="dropzone">
-                    {submissionMethod === "editor" && pythonIdeEnabled ? (
-                      <PythonIDE
-                        filename={pythonFilename}
-                        source={pythonSource}
+                    {submissionMethod === "editor" && ideEnabled ? (
+                      <IDE
+                        key={requestScopeKey}
+                        files={editorFiles}
+                        language={editorLanguage}
+                        allowMultiple={Boolean(uploadLanguage?.allowMultiple)}
                         disabled={project_id <= 0}
-                        onFilenameChange={setPythonFilename}
-                        onSourceChange={setPythonSource}
-                        onRun={runPythonProgram}
+                        onFilesChange={setEditorFiles}
+                        onRun={runEditorProgram}
                       />
                     ) : uploadUnavailable ? (
                       <p role="status">{uploadUnavailableMessage}</p>

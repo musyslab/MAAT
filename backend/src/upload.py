@@ -138,16 +138,16 @@ MAIN_PROJECT_COMPLETION_STARS = 3
 EARLY_START_MULTIPLIER = 2
 
 
-PYTHON_IDE_MAX_SOURCE_BYTES = 256 * 1024
+IDE_MAX_SOURCE_BYTES = 256 * 1024
 
 
-PYTHON_IDE_MAX_STDIN_BYTES = 64 * 1024
+IDE_MAX_STDIN_BYTES = 64 * 1024
 
 
-PYTHON_IDE_MAX_OUTPUT_BYTES = 256 * 1024
+IDE_MAX_OUTPUT_BYTES = 256 * 1024
 
 
-PYTHON_IDE_TIMEOUT_SECONDS = 120
+IDE_TIMEOUT_SECONDS = 120
 
 
 # Helpers for uploads time.
@@ -532,6 +532,31 @@ def resolve_additional_files_payload(owner, solution_path: str) -> str:
         return ""
 
 
+def editor_solution_settings(owner, solution_path: str) -> tuple[str, bool]:
+    """Identify the editor language and file mode from the assigned solution."""
+    if os.path.isfile(solution_path):
+        names = [os.path.basename(solution_path)]
+    elif os.path.isdir(solution_path):
+        additional = json.loads(resolve_additional_files_payload(owner, solution_path) or "{}")
+        excluded = {os.path.basename(path) for path in additional.get("files", [])}
+        excluded.add(os.path.basename(getattr(owner, "AsnDescriptionPath", "") or ""))
+        try:
+            with os.scandir(solution_path) as entries:
+                names = [e.name for e in entries if e.name not in excluded and e.is_file()]
+        except OSError:
+            return "", False
+    else:
+        return "", False
+
+    extensions = [os.path.splitext(name)[1].lower() for name in names]
+    matches = [(lang, extensions.count(ext)) for lang, ext in GRADER_UPLOAD_EXTENSIONS.items()
+               if ext in extensions]
+    if len(matches) != 1:
+        return "", False
+    language, count = matches[0]
+    return language, count > 1
+
+
 # Determine valid upload destinations and enforce checkpoint submission order.
 
 
@@ -905,19 +930,14 @@ def file_upload(
             HTTPStatus.BAD_REQUEST,
         )
 
-    grader_language = normalize_grader_language(effective_language, solution_path)
+    editor_language, allow_multiple = editor_solution_settings(owner, solution_path)
+    grader_language = editor_language or normalize_grader_language(effective_language, solution_path)
 
     if submission_method == "editor":
-        if grader_language != "py":
-            return make_response(
-                {"message": "The Python editor can only submit Python assignments"},
-                HTTPStatus.BAD_REQUEST,
-            )
-        if len(upload_files) != 1:
-            return make_response(
-                {"message": "The Python editor accepts one .py file per submission."},
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-            )
+        if not editor_language:
+            return make_response({"message": "No supported solution for the editor."}, HTTPStatus.BAD_REQUEST)
+        if len(upload_files) > 1 and not allow_multiple:
+            return make_response({"message": "This solution accepts one editor file."}, HTTPStatus.BAD_REQUEST)
 
     expected_extension = GRADER_UPLOAD_EXTENSIONS.get(grader_language)
     if expected_extension is None:

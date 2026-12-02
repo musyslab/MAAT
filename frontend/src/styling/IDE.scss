@@ -59,7 +59,7 @@
   }
 }
 
-.maat-python-ide {
+.maat-ide {
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -186,6 +186,80 @@
 
     &.is-invalid {
       color: #b91c1c;
+    }
+  }
+
+  &__files {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.65rem 1.1rem;
+    border-bottom: 1px solid #d6dfeb;
+    background: #f8fafc;
+
+    button {
+      max-width: 100%;
+      overflow: hidden;
+      padding: 0.45rem 0.75rem;
+      border: 1px solid transparent;
+      border-radius: 0.45rem;
+      background: transparent;
+      color: #475569;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 650;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover { background: #e8eef7; }
+      &:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+      &:disabled { opacity: 0.5; cursor: default; }
+    }
+  }
+
+  &__file-list, &__file-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.28rem;
+    min-width: 0;
+  }
+
+  &__file-list {
+    flex: 1 1 15rem;
+    overflow-x: auto;
+    padding: 0.2rem;
+    button { flex: 0 0 auto; font-family: Consolas, monospace; }
+    button[aria-pressed="true"] {
+      border-color: #adc9f3;
+      background: #e4efff;
+      color: #174a98;
+      box-shadow: inset 0 -2px #3778ce;
+    }
+  }
+
+  &__file-actions button:first-child {
+    border-color: #bbcce1;
+    background: white;
+    color: #1d4d91;
+  }
+
+  &__stdin {
+    display: grid;
+    gap: 0.4rem;
+    color: #334155;
+    font-size: 0.85rem;
+    font-weight: 750;
+    textarea {
+      width: 100%;
+      padding: 0.65rem;
+      resize: vertical;
+      border: 1px solid #adbdce;
+      border-radius: 0.55rem;
+      font: 0.85rem/1.5 Consolas, monospace;
+      &:focus-visible { outline: 2px solid #2563eb; }
     }
   }
 
@@ -683,7 +757,7 @@
 }
 
 @media (max-width: 1050px) {
-  .maat-python-ide {
+  .maat-ide {
     &__workspace {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -719,7 +793,7 @@
     }
   }
 
-  .maat-python-ide {
+  .maat-ide {
     border-radius: 1rem;
 
     &__header {
@@ -784,16 +858,16 @@
 @media (prefers-reduced-motion: reduce) {
 
   .student-upload-program-source__option,
-  .maat-python-ide__filename-input,
-  .maat-python-ide__run-button,
-  .maat-python-ide__console-input,
-  .maat-python-ide__console-send-button {
+  .maat-ide__filename-input,
+  .maat-ide__run-button,
+  .maat-ide__console-input,
+  .maat-ide__console-send-button {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .maat-python-ide__lint-indicator {
+  .maat-ide__lint-indicator {
     border: 1px solid ButtonText;
   }
 }

@@ -1,4 +1,4 @@
-// PythonIDE.tsx: Provides the Python editor, diagnostics, execution results, and interactive console input.
+// Assignment editor and preview console for Python and Java.
 import {
   useCallback,
   useEffect,
@@ -8,6 +8,7 @@ import {
 } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { indentWithTab } from "@codemirror/commands";
+import { java } from "@codemirror/lang-java";
 import { python } from "@codemirror/lang-python";
 import { indentUnit, syntaxTree } from "@codemirror/language";
 import {
@@ -18,17 +19,40 @@ import {
 } from "@codemirror/lint";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, keymap, ViewUpdate } from "@codemirror/view";
-import "../../styling/PythonIDE.scss";
+import "../../styling/IDE.scss";
 
-// Describes the python ide run request data expected by this file.
-export type PythonIdeRunRequest = {
-  filename: string;
-  source: string;
+export type EditorFile = { id: number; filename: string; source: string };
+export type EditorLanguage = "py" | "java";
+
+function filenameError(file: EditorFile, files: EditorFile[], language: EditorLanguage) {
+  const name = file.filename.trim();
+  const extension = "." + language;
+  const stem = name.slice(0, -extension.length);
+  if (!stem || !name.toLowerCase().endsWith(extension) || /[\\/:*?"<>|\x00-\x1f]/.test(name) ||
+      new TextEncoder().encode(name).length > 128) {
+    return `Enter a valid filename ending in ${extension} (up to 128 bytes).`;
+  }
+  // The uploader replaces punctuation and spaces in the stem before grading.
+  const storedStem = (value: string) => value.trim().slice(0, -extension.length)
+    .trim().replace(/[^\p{L}\p{N}_-]/gu, "_");
+  return files.some(other => other.id !== file.id && storedStem(other.filename) === storedStem(name))
+    ? "These filenames would be saved with the same name." : "";
+}
+
+export function workspaceError(files: EditorFile[], language: EditorLanguage) {
+  for (const file of files) {
+    const error = filenameError(file, files, language);
+    if (error) return `${file.filename || "Unnamed file"}: ${error}`;
+  }
+  return files.some(file => file.source.trim()) ? "" : "Enter code before running or submitting.";
+}
+
+export type IDERunRequest = {
+  files: { filename: string; source: string }[];
   stdin: string;
 };
 
-// Describes the python ide run result data expected by this file.
-export type PythonIdeRunResult = {
+export type IDERunResult = {
   stdout?: string;
   stdout_transcript?: string;
   stderr?: string;
@@ -38,14 +62,13 @@ export type PythonIdeRunResult = {
   waiting_for_input?: boolean;
 };
 
-// Describes the python ideprops data expected by this file.
-type PythonIDEProps = {
-  filename: string;
-  source: string;
+type IDEProps = {
+  files: EditorFile[];
+  language: EditorLanguage;
+  allowMultiple: boolean;
   disabled?: boolean;
-  onFilenameChange: (filename: string) => void;
-  onSourceChange: (source: string) => void;
-  onRun: (request: PythonIdeRunRequest) => Promise<PythonIdeRunResult>;
+  onFilesChange: (files: EditorFile[]) => void;
+  onRun: (request: IDERunRequest) => Promise<IDERunResult>;
 };
 
 // Describes the lint summary data expected by this file.
@@ -75,7 +98,7 @@ const decodeInputEvent = (encodedValue: string): string => {
 };
 
 // Formats console stdout for this view.
-const formatConsoleStdout = (result: PythonIdeRunResult): string => {
+const formatConsoleStdout = (result: IDERunResult): string => {
   if (!result.stdout_transcript) return result.stdout ?? "";
 
   return result.stdout_transcript.replace(
@@ -85,7 +108,7 @@ const formatConsoleStdout = (result: PythonIdeRunResult): string => {
 };
 
 // Checks whether execution paused to request another console input value.
-const resultNeedsInput = (result: PythonIdeRunResult): boolean =>
+const resultNeedsInput = (result: IDERunResult): boolean =>
   result.waiting_for_input ??
   /EOFError:\s*EOF when reading a line/i.test(result.stderr ?? "");
 
@@ -205,15 +228,36 @@ const getPythonDiagnostics = (view: EditorView): Diagnostic[] => {
 const formatIssueCount = (count: number, singular: string) =>
   `${count} ${singular}${count === 1 ? "" : "s"}`;
 
-// Provides the Python editor, diagnostics, execution results, and interactive console input.
-const PythonIDE = ({
-  filename,
-  source,
+// Provides the assignment editor, diagnostics, execution results, and interactive console input.
+const IDE = ({
+  files,
+  language,
+  allowMultiple,
   disabled = false,
-  onFilenameChange,
-  onSourceChange,
+  onFilesChange,
   onRun,
-}: PythonIDEProps) => {
+}: IDEProps) => {
+  const [selectedId, setSelectedId] = useState(files[0].id);
+  const [standardInput, setStandardInput] = useState("");
+  const selected = files.find(file => file.id === selectedId) ?? files[0];
+  const { filename, source } = selected;
+  const languageName = language === "java" ? "Java" : "Python";
+  const nameError = filenameError(selected, files, language);
+  const updateFile = (change: Partial<Pick<EditorFile, "filename" | "source">>) =>
+    onFilesChange(files.map(file => file.id === selected.id ? { ...file, ...change } : file));
+
+  function addFile() {
+    let index = 1;
+    let name: string;
+    do {
+      name = language === "java" ? `Helper${index}.java` : `helper${index}.py`;
+      index++;
+    } while (files.some(file => file.filename === name));
+    const id = files.reduce((largest, file) => Math.max(largest, file.id), 0) + 1;
+    onFilesChange([...files, { id, filename: name, source: "" }]);
+    setSelectedId(id);
+  }
+
   // Keeps the values that drive this component’s display and user interactions in React state.
   const [sessionInput, setSessionInput] = useState<string>("");
   const [consoleInput, setConsoleInput] = useState<string>("");
@@ -245,11 +289,11 @@ const PythonIDE = ({
       executionRef.current.id += 1;
       executionRef.current.running = false;
     };
-  }, [source, filename, disabled]);
+  }, [files, disabled, standardInput]);
 
   // Formats result for this view.
   const formatResult = (
-    result: PythonIdeRunResult,
+    result: IDERunResult,
     waitingForInput: boolean,
   ): string => {
     const sections: string[] = [];
@@ -275,14 +319,9 @@ const PythonIDE = ({
   const executeProgram = async (stdin: string, startsNewSession: boolean) => {
     if (disabled || executionRef.current.running) return;
 
-    if (!source.trim()) {
-      setRunError("Enter Python code before running the program.");
-      setOutput("");
-      return;
-    }
-
-    if (!/^[^\\/:*?"<>|]+\.py$/i.test(filename.trim())) {
-      setRunError("Enter a valid file name ending in .py.");
+    const error = workspaceError(files, language);
+    if (error) {
+      setRunError(error);
       return;
     }
 
@@ -299,7 +338,7 @@ const PythonIDE = ({
     setRunError("");
 
     try {
-      const result = await onRun({ filename: filename.trim(), source, stdin });
+      const result = await onRun({ files: files.map(({ filename, source }) => ({ filename: filename.trim(), source })), stdin });
       if (runId !== executionRef.current.id) return;
       const waitingForInput = resultNeedsInput(result);
 
@@ -328,7 +367,7 @@ const PythonIDE = ({
 
   // Runs program for this view.
   const runProgram = async () => {
-    await executeProgram("", true);
+    await executeProgram(language === "java" ? standardInput : "", true);
   };
 
   // Supplies the entered console input so the program can continue running.
@@ -358,10 +397,18 @@ const PythonIDE = ({
   // Recomputes editor extensions only when its dependencies change.
   const editorExtensions = useMemo(
     () => [
-      python(),
+      language === "py" ? python() : java(),
       oneDark,
       lintGutter(),
-      linter(getPythonDiagnostics, { delay: 250 }),
+      linter(view => {
+        if (language === "py") return getPythonDiagnostics(view);
+        const issues: Diagnostic[] = [];
+        syntaxTree(view.state).iterate({ enter(node) {
+          if (node.type.isError) issues.push({ from: node.from, to: node.to,
+            severity: "error", message: "Java syntax error or incomplete statement." });
+        } });
+        return issues;
+      }, { delay: 250 }),
       indentUnit.of("    "),
       EditorView.lineWrapping,
       keymap.of([
@@ -375,7 +422,7 @@ const PythonIDE = ({
         indentWithTab,
       ]),
     ],
-    [],
+    [language],
   );
 
   // Keeps the handle editor update callback stable until its dependencies change.
@@ -397,7 +444,7 @@ const PythonIDE = ({
     });
   }, []);
 
-  const filenameIsValid = /^[^\\/:*?"<>|]+\.py$/i.test(filename.trim());
+  const filenameIsValid = !nameError;
   const lintStatus =
     lintSummary.errors > 0
       ? "error"
@@ -421,70 +468,95 @@ const PythonIDE = ({
   // Renders the interface using the current data and interaction state.
   return (
     <section
-      className="maat-python-ide"
-      aria-labelledby="maat-python-ide-title"
+      className="maat-ide"
+      aria-labelledby="maat-ide-title"
     >
-      <header className="maat-python-ide__header">
-        <div className="maat-python-ide__heading-group">
-          <span className="maat-python-ide__eyebrow">Built-in workspace</span>
-          <h2 id="maat-python-ide-title" className="maat-python-ide__title">
-            Python IDE
+      <header className="maat-ide__header">
+        <div className="maat-ide__heading-group">
+          <span className="maat-ide__eyebrow">Built-in workspace</span>
+          <h2 id="maat-ide-title" className="maat-ide__title">
+            {languageName} IDE
           </h2>
-          <p className="maat-python-ide__description">
-            Write, check, and run Python here, then submit the same program for
-            grading.
+          <p className="maat-ide__description">
+            Run your {languageName} program here, then submit it for grading.
           </p>
         </div>
 
-        <label className="maat-python-ide__filename-field">
-          <span className="maat-python-ide__filename-label">File name</span>
+        <label className="maat-ide__filename-field">
+          <span className="maat-ide__filename-label">File name</span>
           <input
             type="text"
-            className={`maat-python-ide__filename-input ${filenameIsValid ? "" : "is-invalid"
+            className={`maat-ide__filename-input ${filenameIsValid ? "" : "is-invalid"
               }`}
             value={filename}
             maxLength={128}
             disabled={disabled || isRunning}
-            onChange={(event) => onFilenameChange(event.target.value)}
+            onChange={(event) => updateFile({ filename: event.target.value })}
             aria-invalid={!filenameIsValid}
-            aria-describedby="maat-python-ide-filename-help"
+            aria-describedby="maat-ide-filename-help"
           />
           <span
-            id="maat-python-ide-filename-help"
-            className={`maat-python-ide__filename-help ${filenameIsValid ? "" : "is-invalid"
+            id="maat-ide-filename-help"
+            className={`maat-ide__filename-help ${filenameIsValid ? "" : "is-invalid"
               }`}
           >
             {filenameIsValid
-              ? "Ready to submit as a Python file."
-              : "Enter a valid file name ending in .py."}
+              ? `Source file · .${language}`
+              : nameError}
           </span>
         </label>
       </header>
 
-      <div className="maat-python-ide__workspace">
-        <div className="maat-python-ide__editor-panel">
-          <div className="maat-python-ide__panel-heading">
+      {allowMultiple && (
+        <div className="maat-ide__files" role="group" aria-label="Program files">
+          <div className="maat-ide__file-list">
+            {files.map(file => (
+              <button key={file.id} type="button" aria-pressed={file.id === selected.id}
+                onClick={() => setSelectedId(file.id)}>
+                {file.filename || "Unnamed file"}
+              </button>
+            ))}
+          </div>
+          <div className="maat-ide__file-actions">
+            <button type="button" disabled={disabled || isRunning} onClick={addFile}>+ Add file</button>
+            {files.length > 1 && (
+              <button type="button" disabled={disabled || isRunning}
+                aria-label={`Remove ${filename || "unnamed file"}`}
+                onClick={() => {
+                  if (source.trim() && !window.confirm(`Remove ${filename} and its code?`)) return;
+                  const remaining = files.filter(file => file.id !== selected.id);
+                  onFilesChange(remaining);
+                  setSelectedId(remaining[0].id);
+                }}>Remove file</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="maat-ide__workspace">
+        <div className="maat-ide__editor-panel">
+          <div className="maat-ide__panel-heading">
             <div>
               <span
-                id="maat-python-ide-editor-label"
-                className="maat-python-ide__panel-label"
+                id="maat-ide-editor-label"
+                className="maat-ide__panel-label"
               >
                 Program
               </span>
-              <span className="maat-python-ide__panel-caption">
-                Python 3 source code
+              <span className="maat-ide__panel-caption">
+                {languageName} source code
               </span>
             </div>
 
             <div
-              className={`maat-python-ide__lint-status is-${lintStatus}`}
+              className={`maat-ide__lint-status is-${lintStatus}`}
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              title="Real-time Python syntax and style checks"
+              title={`Real-time ${languageName} diagnostics`}
             >
               <span
-                className="maat-python-ide__lint-indicator"
+                className="maat-ide__lint-indicator"
                 aria-hidden="true"
               />
               <span>{lintMessage}</span>
@@ -492,14 +564,15 @@ const PythonIDE = ({
           </div>
 
           <div
-            id="maat-python-ide-editor"
-            className="maat-python-ide__editor-shell"
+            id="maat-ide-editor"
+            className="maat-ide__editor-shell"
             role="group"
-            aria-labelledby="maat-python-ide-editor-label"
+            aria-labelledby="maat-ide-editor-label"
           >
             <CodeMirror
+              key={selected.id}
               value={source}
-              className="maat-python-ide__editor"
+              className="maat-ide__editor"
               extensions={editorExtensions}
               basicSetup={{
                 bracketMatching: true,
@@ -512,33 +585,40 @@ const PythonIDE = ({
               }}
               editable={!disabled && !isRunning}
               readOnly={disabled || isRunning}
-              onChange={(value) => onSourceChange(value)}
+              onChange={(value) => updateFile({ source: value })}
               onUpdate={handleEditorUpdate}
-              placeholder="# Start writing Python..."
-              aria-label="Python program editor"
+              placeholder={language === "java" ? "// Write Java here" : "# Write Python here"}
+              aria-label={`Edit ${filename}`}
             />
           </div>
 
-          <p className="maat-python-ide__editor-help">
+          <p className="maat-ide__editor-help">
             <span>Ctrl+Enter or Command+Enter runs the program.</span>
             <span>Tab indents with four spaces.</span>
             <span>Hover over a marker for lint details.</span>
           </p>
         </div>
 
-        <aside className="maat-python-ide__io-panel">
-          <div className="maat-python-ide__run-actions">
+        <aside className="maat-ide__io-panel">
+          <div className="maat-ide__run-actions">
+            {language === "java" && (
+              <label className="maat-ide__stdin">Program input
+                <textarea rows={3} value={standardInput} disabled={disabled || isRunning}
+                  placeholder="Enter standard input before running"
+                  onChange={event => setStandardInput(event.target.value)} />
+              </label>
+            )}
             <button
               type="button"
-              className="maat-python-ide__run-button"
-              disabled={disabled || isRunning || !source.trim()}
+              className="maat-ide__run-button"
+              disabled={disabled || isRunning}
               onClick={() => void runProgram()}
               aria-label="Run program without submitting it for grading"
             >
-              <span className="maat-python-ide__run-icon" aria-hidden="true">
-                {isRunning ? "•••" : "▶"}
+              <span className="maat-ide__run-icon" aria-hidden="true">
+                {isRunning ? "…" : "▶"}
               </span>
-              <span className="maat-python-ide__run-copy">
+              <span className="maat-ide__run-copy">
                 <strong>
                   {isRunning ? "Running with Judge0..." : "Run program"}
                 </strong>
@@ -548,20 +628,20 @@ const PythonIDE = ({
           </div>
 
           <div
-            className={`maat-python-ide__console ${runError ? "has-error" : ""
+            className={`maat-ide__console ${runError ? "has-error" : ""
               }`}
             role="region"
-            aria-labelledby="maat-python-ide-console-title"
+            aria-labelledby="maat-ide-console-title"
             aria-live="polite"
           >
-            <div className="maat-python-ide__console-heading">
+            <div className="maat-ide__console-heading">
               <h3
-                id="maat-python-ide-console-title"
-                className="maat-python-ide__console-title"
+                id="maat-ide-console-title"
+                className="maat-ide__console-title"
               >
                 Output
               </h3>
-              <span className="maat-python-ide__console-language">
+              <span className="maat-ide__console-language">
                 {runError
                   ? "Error"
                   : isWaitingForInput
@@ -572,10 +652,10 @@ const PythonIDE = ({
               </span>
             </div>
             {runError ? (
-              <pre className="maat-python-ide__console-error">{runError}</pre>
+              <pre className="maat-ide__console-error">{runError}</pre>
             ) : (
-              <div className="maat-python-ide__console-body">
-                <pre className="maat-python-ide__console-output">
+              <div className="maat-ide__console-body">
+                <pre className="maat-ide__console-output">
                   {output ||
                     (isRunning
                       ? "Running..."
@@ -584,29 +664,29 @@ const PythonIDE = ({
 
                 {isWaitingForInput ? (
                   <div
-                    className="maat-python-ide__console-input-form"
+                    className="maat-ide__console-input-form"
                     role="group"
-                    aria-labelledby="maat-python-ide-console-input-label"
+                    aria-labelledby="maat-ide-console-input-label"
                   >
                     <label
-                      id="maat-python-ide-console-input-label"
-                      htmlFor="maat-python-ide-console-input"
-                      className="maat-python-ide__console-input-label"
+                      id="maat-ide-console-input-label"
+                      htmlFor="maat-ide-console-input"
+                      className="maat-ide__console-input-label"
                     >
                       Program input
                     </label>
-                    <div className="maat-python-ide__console-input-row">
+                    <div className="maat-ide__console-input-row">
                       <span
-                        className="maat-python-ide__console-prompt"
+                        className="maat-ide__console-prompt"
                         aria-hidden="true"
                       >
                         &gt;
                       </span>
                       <input
                         ref={consoleInputRef}
-                        id="maat-python-ide-console-input"
+                        id="maat-ide-console-input"
                         type="text"
-                        className="maat-python-ide__console-input"
+                        className="maat-ide__console-input"
                         value={consoleInput}
                         disabled={disabled || isRunning}
                         onChange={(event) =>
@@ -629,7 +709,7 @@ const PythonIDE = ({
                       />
                       <button
                         type="button"
-                        className="maat-python-ide__console-send-button"
+                        className="maat-ide__console-send-button"
                         disabled={disabled || isRunning}
                         onClick={(event) => {
                           event.preventDefault();
@@ -645,7 +725,7 @@ const PythonIDE = ({
 
                 {isRunning && output ? (
                   <div
-                    className="maat-python-ide__console-running"
+                    className="maat-ide__console-running"
                     role="status"
                   >
                     Continuing program...
@@ -660,4 +740,4 @@ const PythonIDE = ({
   );
 };
 
-export default PythonIDE;
+export default IDE;
