@@ -68,6 +68,20 @@ def create_app():
     for name, blueprint in FEATURE_BLUEPRINTS:
         app.register_blueprint(blueprint, url_prefix=f"/api/{name}")
 
+    # Keep the original IDE URLs available for existing clients.
+    app.add_url_rule(
+        "/api/python_ide/python_ide_context",
+        endpoint="python_ide_api.python_ide_context",
+        view_func=app.view_functions["ide_api.ide_context"],
+        methods=["GET"],
+    )
+    app.add_url_rule(
+        "/api/python_ide/run_python_from_ide",
+        endpoint="python_ide_api.run_python_from_ide",
+        view_func=app.view_functions["ide_api.run_from_ide"],
+        methods=["POST"],
+    )
+
     jwt.init_app(app)
     db.init_app(app)
 

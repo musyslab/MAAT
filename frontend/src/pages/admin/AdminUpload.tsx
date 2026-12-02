@@ -1,6 +1,7 @@
 // AdminUpload.tsx: Renders the admin upload interface and coordinates its local data and interactions.
 import React, { Component } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { useNavigate, NavigateFunction, useParams } from 'react-router-dom'
 import MenuComponent from '../components/MenuComponent'
 import { Helmet } from 'react-helmet'
@@ -266,8 +267,8 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get<ClassAccessResponse>(
-                import.meta.env.VITE_API_URL +
-                    `/classes/validate_class_access/${classId}?school_id=${schoolId}&role_context=admin`,
+                API_BASE_PATH +
+                `/classes/validate_class_access/${classId}?school_id=${schoolId}&role_context=admin`,
                 { headers: this.authHeaders() }
             )
 
@@ -288,7 +289,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL + `/upload/total_students?class_id=${classId}`,
+                API_BASE_PATH + `/upload/total_students?class_id=${classId}`,
                 { headers: this.authHeaders() }
             )
 
@@ -340,7 +341,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL + `/assignment_tracking/get_modules_by_class_id?id=${classId}`,
+                API_BASE_PATH + `/assignment_tracking/get_modules_by_class_id?id=${classId}`,
                 { headers: this.authHeaders() }
             )
 
@@ -390,7 +391,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get<UploadTargetsResponse>(
-                import.meta.env.VITE_API_URL + `/upload/available_targets`,
+                API_BASE_PATH + `/upload/available_targets`,
                 {
                     headers: this.authHeaders(),
                     params: {
@@ -521,7 +522,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
     }
 
     private getFileIcon(filename: string): React.ReactElement {
-        const CODE_ICON_RE = /\.(java|py|c|h|rkt|scm)$/i
+        const CODE_ICON_RE = /\.(java|py)$/i
         const TEXT_ICON_RE = /\.(txt|doc|docx|pdf)$/i
 
         if (CODE_ICON_RE.test(filename)) return <FaCode className="file-language-icon" aria-hidden="true" />
@@ -530,19 +531,29 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         return <FaTimes className="file-language-icon" aria-hidden="true" />
     }
 
+    private uploadFilesError(files: File[]): string {
+        const extensions = new Set(files.map((file) => file.name.match(/\.[^.]+$/)?.[0].toLowerCase()))
+        if ([...extensions].some((ext) => ext !== '.py' && ext !== '.java')) {
+            return 'Upload Python (.py) or Java (.java) files.'
+        }
+        if (extensions.size > 1) {
+            return 'Upload files for one language at a time.'
+        }
+        return ''
+    }
+
     handleFilesChange(e: React.ChangeEvent<HTMLInputElement>) {
         const files = e.target.files
         const fileArr = files ? Array.from(files) : []
+        const error = this.uploadFilesError(fileArr)
 
-        // Checks java file for this view.
-        const isJavaFile = (f: File) => f.name.toLowerCase().endsWith('.java')
-
-        if (fileArr.length > 1 && fileArr.every((f) => !isJavaFile(f))) {
+        if (error) {
+            e.target.value = ''
             this.setState({
                 files: [],
                 mainJavaFileName: '',
                 isErrorMessageHidden: false,
-                error_message: 'Multi-file upload is only available for Java (.java) files.',
+                error_message: error,
             })
             return
         }
@@ -553,10 +564,10 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
             isErrorMessageHidden: true,
         })
 
-        if (fileArr.length > 1 && fileArr.every(isJavaFile)) {
-            this.computeMainJavaFromLocal(fileArr)
-                .then((main) => this.setState({ mainJavaFileName: main }))
-                .catch(() => this.setState({ mainJavaFileName: '' }))
+        if (fileArr.length > 1 && fileArr.every((file) => AdminUploadPage.isJavaFileName(file.name))) {
+            void this.computeMainJavaFromLocal(fileArr).then((main) => {
+                this.setState((state) => state.files === fileArr ? { mainJavaFileName: main } : null)
+            })
         }
     }
 
@@ -598,22 +609,11 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
             return
         }
 
-        // Checks java file for this view.
-        const isJavaFile = (f: File) => f.name.toLowerCase().endsWith('.java')
-
-        if (this.state.files.length > 1 && this.state.files.every((f) => !isJavaFile(f))) {
-            this.setState({
-                files: [],
-                isErrorMessageHidden: false,
-                error_message: 'Multi-file upload is only available for Java (.java) files.',
-            })
-            return
-        }
-
-        if (this.state.files.length === 0) {
+        const error = this.uploadFilesError(this.state.files)
+        if (error || this.state.files.length === 0) {
             this.setState({
                 isErrorMessageHidden: false,
-                error_message: 'Please choose one or more files to upload.',
+                error_message: error || 'Please choose one or more files to upload.',
             })
             return
         }
@@ -634,7 +634,7 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
         }
 
         axios
-            .post(import.meta.env.VITE_API_URL + `/upload/file_upload`, formData, {
+            .post(API_BASE_PATH + `/upload/file_upload`, formData, {
                 headers: this.authHeaders(),
             })
             .then((res) => {
@@ -820,13 +820,12 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
                                                 value={`checkpoint:${checkpoint.id}`}
                                                 disabled={!checkpoint.available}
                                             >
-                                                {`Checkpoint ${checkpoint.number}: ${checkpoint.name}${
-                                                    checkpoint.completed
-                                                        ? ' (completed)'
-                                                        : checkpoint.available
-                                                            ? ''
-                                                            : ' (locked)'
-                                                }`}
+                                                {`Checkpoint ${checkpoint.number}: ${checkpoint.name}${checkpoint.completed
+                                                    ? ' (completed)'
+                                                    : checkpoint.available
+                                                        ? ''
+                                                        : ' (locked)'
+                                                    }`}
                                             </option>
                                         ))}
                                     </select>
@@ -866,13 +865,14 @@ class AdminUploadPage extends Component<AdminUploadPageProps, UploadPageState> {
                                                         className="file-input"
                                                         required
                                                         multiple
+                                                        accept=".py,.java"
                                                         onChange={this.handleFilesChange}
                                                         disabled={disableUpload}
                                                     />
                                                     <div className="file-drop-content">
                                                         <FaCloudUploadAlt className="file-drop-cloud-icon" aria-hidden="true" />
                                                         <div className="file-drop-message">
-                                                            Drag &amp; drop your file here or{' '}
+                                                            Drag &amp; drop files here or{' '}
                                                             <span className="browse-text">browse</span>
                                                         </div>
                                                     </div>

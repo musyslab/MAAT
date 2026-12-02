@@ -10,6 +10,7 @@ import {
     useState,
 } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -131,7 +132,7 @@ interface RewardMath {
 
 // Builds the authorization header used by authenticated API requests.
 const authHeader = () => ({
-  ...(window.location.pathname.includes("/student-preview") ? { "X-MAAT-Test-User": "1" } : {}),
+    ...(window.location.pathname.includes("/student-preview") ? { "X-MAAT-Test-User": "1" } : {}),
     Authorization: `Bearer ${localStorage.getItem("AUTOTA_AUTH_TOKEN")}`,
 });
 
@@ -585,7 +586,7 @@ export default function StudentModuleDetails() {
 
         axios
             .get<ClassAccessResponse>(
-                `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${classId}`,
+                `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                 {
                     headers: authHeader(),
                     params: {
@@ -616,7 +617,7 @@ export default function StudentModuleDetails() {
 
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/assignment_tracking/get_module_overview_student?module_id=${moduleId}`,
+                `${API_BASE_PATH}/assignment_tracking/get_module_overview_student?module_id=${moduleId}`,
                 {
                     headers: authHeader(),
                 },
@@ -672,7 +673,7 @@ export default function StudentModuleDetails() {
 
         if (showLoading) setIsOfficeHoursLoading(true);
         axios
-            .get(`${import.meta.env.VITE_API_URL}/office_hours/office_hours_student_status`, {
+            .get(`${API_BASE_PATH}/office_hours/office_hours_student_status`, {
                 headers: authHeader(),
                 params: {
                     class_id: Number(classId),
@@ -788,7 +789,7 @@ export default function StudentModuleDetails() {
 
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/assignment_tracking/skip_checkpoint`,
+                `${API_BASE_PATH}/assignment_tracking/skip_checkpoint`,
                 {
                     class_id: Number(classId),
                     project_id: mainProjectId,
@@ -822,7 +823,7 @@ export default function StudentModuleDetails() {
 
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_queue`,
+                `${API_BASE_PATH}/office_hours/office_hours_queue`,
                 {
                     class_id: Number(classId),
                     module_id: moduleId,
@@ -851,7 +852,7 @@ export default function StudentModuleDetails() {
 
         axios
             .delete(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_queue`,
+                `${API_BASE_PATH}/office_hours/office_hours_queue`,
                 {
                     headers: authHeader(),
                     data: {

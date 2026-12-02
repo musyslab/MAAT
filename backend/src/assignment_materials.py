@@ -13,7 +13,8 @@ from werkzeug.utils import secure_filename
 from src.core.models import Classes
 import os
 from src.core.models import Modules
-from src.core.constants import chicago_now
+from src.core.constants import GRADING_SCRIPT_PATH, chicago_now
+from src.core.source_files import ALLOWED_SOURCE_EXTS, solution_language
 from src.core.database import db
 from src.core.models import Projects
 from src.core.models import Checkpoints
@@ -32,6 +33,7 @@ from xml.etree import ElementTree
 import zipfile
 import posixpath
 import base64
+from datetime import timedelta
 import html
 import mimetypes
 from io import BytesIO
@@ -45,9 +47,6 @@ from dependency_injector.wiring import Provide
 from dependency_injector.wiring import inject
 
 # Policy constants for projects.
-
-
-ALLOWED_SOURCE_EXTS = {".py", ".c", ".java", ".rkt"}
 
 
 ALLOWED_PRESENTATION_EXTS = {".pdf", ".ppt", ".pptx"}
@@ -1315,13 +1314,12 @@ def run_solution_for_input(
     additional_file_path: str = "",
 ) -> str:
     """
-    Execute code strictly via /tabot-files/grading-scripts/grade.py (ADMIN path).
+    Execute code via the bundled grader in ADMIN mode.
     Returns stdout with normalized newlines; raises on execution failure.
     """
     # Return an empty or negative result when this guard matches.
     if not solution_root or not os.path.exists(solution_root):
         raise ValueError("Solution files are missing")
-    script = "/tabot-files/grading-scripts/grade.py"
 
     # Expand DB-stored additional file names to absolute paths under solution_root.
     add_arg = additional_file_path or ""
@@ -1349,7 +1347,7 @@ def run_solution_for_input(
 
     args = [
         sys.executable,
-        script,
+        GRADING_SCRIPT_PATH,
         "ADMIN",  # student_name triggers admin path
         normalize_grader_language(language, solution_root),  # language as grade.py expects
         input_text or "",  # goes to admin_run(user_input)
@@ -1379,9 +1377,8 @@ def run_solution_for_input(
 def load_tabot_module():
     """
     Try to import tabot as a normal module first.
-    If that fails, load it from /ta-bot/grading-scripts and make sure
-    its directory is on sys.path so sibling imports (output, tests)
-    resolve correctly.
+    If that fails, load the bundled grader and add its directory to
+    sys.path while loading so sibling imports resolve correctly.
     """
     try:
         import tabot as _t
@@ -1391,15 +1388,15 @@ def load_tabot_module():
     except Exception:
         pass
 
-    grading_dir = "/tabot-files/grading-scripts"
-    grading_path = os.path.join(grading_dir, "grade.py")
+    grading_path = GRADING_SCRIPT_PATH
+    grading_dir = os.path.dirname(grading_path)
 
     spec = importlib.util.spec_from_file_location("tabot-files", grading_path)
     # Reject this case with the exception below.
     if not spec or not spec.loader:
         raise ImportError(f"Cannot load spec for {grading_path}")
 
-    # Ensure sibling imports like `from output import *` work
+    # Ensure sibling imports such as judge0 resolve correctly
     sys.path.insert(0, grading_dir)
     try:
         mod = importlib.util.module_from_spec(spec)
@@ -1767,8 +1764,7 @@ def edit_checkpoint_project_files(
     project_repo: AssignmentRepository = Provide[Container.project_repo],
 ):
     """
-    Upload checkpoint solution files + assignment description (and optional additional files)
-    into a dedicated checkpoint folder, and store paths on CheckpointProjects (not Projects).
+    Save a new version of the checkpoint files, carrying forward unchanged resources.
     """
     # Defer shared feature imports until the request or helper call.
     from src.assignment_permissions import access_denied_response
@@ -1776,10 +1772,6 @@ def edit_checkpoint_project_files(
     from src.assignment_permissions import user_can_access_checkpoint_id
     from src.assignment_permissions import user_can_access_project_id
 
-
-    def ts_str() -> str:
-        """Handle ts str for this component."""
-        return chicago_now().strftime("%Y%m%d_%H%M%S")
 
     def safe_name(s: str) -> str:
         """Handle safe name for this component.
@@ -1812,84 +1804,103 @@ def edit_checkpoint_project_files(
     if not proj:
         return make_response({"message": "Project not found"}, HTTPStatus.NOT_FOUND)
 
-    # Require both solution and description for checkpoint files
-    solution_uploads = request.files.getlist("solutionFiles")
-    solution_uploads = [f for f in solution_uploads if f and f.filename]
-    # Return the response below when this validation or access check matches.
-    if not solution_uploads:
-        return make_response({"message": "No selected solution files"}, HTTPStatus.BAD_REQUEST)
-    # Return the response below when this validation or access check matches.
-    if "assignmentdesc" not in request.files or not request.files["assignmentdesc"].filename:
-        return make_response({"message": "No assignment description file"}, HTTPStatus.BAD_REQUEST)
-
     pp = project_repo.get_checkpoint(ppid)
-    # Return the response below when this validation or access check matches.
-    if not pp:
+    if not pp or pp.ProjectId != pid:
         return make_response({"message": "Checkpoint not found"}, HTTPStatus.NOT_FOUND)
 
-    ts = ts_str()
-    checkpoint_dir = teacher_checkpoint_project_dir(proj, pp, timestamp_hint=ts)
-    base_dir = version_dir(checkpoint_dir, ts)
-    # Ensure the destination directory exists before writing files there.
-    os.makedirs(base_dir, exist_ok=True)
-
-    # Save solution file(s)
-    uploaded_exts = set()
-    # Process each up from solution_uploads.
-    for up in solution_uploads:
-        orig = safe_name(up.filename)
-        ext = os.path.splitext(orig)[1].lower()
-        # Return the response below when this validation or access check matches.
-        if ext not in ALLOWED_SOURCE_EXTS:
-            return make_response(
-                {"message": f"Unsupported file type: {ext}"}, HTTPStatus.BAD_REQUEST
-            )
-        uploaded_exts.add(ext)
-        up.save(os.path.join(base_dir, orig))
-
-    requested_language = (request.form.get("language", "") or "").strip().lower()
-    language_aliases = {
-        "python": "python",
-        "python3": "python",
-        "py": "python",
-        "java": "java",
-        "c": "c",
+    solution_entries = [
+        (safe_name(upload.filename), upload)
+        for upload in request.files.getlist("solutionFiles")
+        if upload and upload.filename
+    ]
+    checkpoint_language = getattr(pp, "Language", "") or getattr(proj, "Language", "")
+    if solution_entries:
+        try:
+            checkpoint_language = solution_language([name for name, _ in solution_entries])
+        except ValueError as exc:
+            return make_response({"message": str(exc)}, HTTPStatus.BAD_REQUEST)
+    solution_uploads = dict(solution_entries)
+    description_upload = request.files.get("assignmentdesc")
+    additional_uploads = {
+        safe_name(upload.filename): upload
+        for upload in request.files.getlist("additionalFiles")
+        if upload and upload.filename
     }
+    if not (solution_uploads or description_upload or additional_uploads):
+        return make_response({"message": "No files selected"}, HTTPStatus.BAD_REQUEST)
 
-    inferred_language = ""
-    if ".java" in uploaded_exts:
-        inferred_language = "java"
-    elif ".py" in uploaded_exts:
-        inferred_language = "python"
-    elif ".c" in uploaded_exts:
-        inferred_language = "c"
+    saved_solution = pp.solutionpath or ""
+    saved_description = pp.AsnDescriptionPath or ""
+    source_dir = saved_solution if os.path.isdir(saved_solution) else os.path.dirname(saved_solution)
+    saved_sources = {}
+    if not solution_uploads:
+        saved_sources = {
+            name: os.path.join(source_dir, name)
+            for name in source_file_names(saved_solution)
+            if os.path.isfile(os.path.join(source_dir, name))
+        }
+        if not saved_sources:
+            return make_response({"message": "No selected solution files"}, HTTPStatus.BAD_REQUEST)
+    if not description_upload and not os.path.isfile(saved_description):
+        return make_response({"message": "No assignment description file"}, HTTPStatus.BAD_REQUEST)
 
-    checkpoint_language = (
-        language_aliases.get(requested_language)
-        or inferred_language
-        or getattr(proj, "Language", "")
-        or getattr(pp, "Language", "")
+    desc_name = (
+        safe_name(description_upload.filename)
+        if description_upload
+        else os.path.basename(saved_description)
     )
+    saved_additional = {}
+    if not (solution_uploads and description_upload):
+        for saved_path in project_repo.json_list_field(pp.AdditionalFilePath or ""):
+            if not isinstance(saved_path, str):
+                continue
+            name = os.path.basename(saved_path)
+            path = saved_path if os.path.isabs(saved_path) else os.path.join(source_dir, name)
+            if name not in additional_uploads and os.path.isfile(path):
+                saved_additional[name] = path
 
-    # Save description
-    ad = request.files["assignmentdesc"]
-    ad_name = safe_name(ad.filename or "assignment.pdf")
-    desc_path = os.path.join(base_dir, ad_name)
-    ad.save(desc_path)
+    source_names = solution_uploads.keys() | saved_sources.keys()
+    additional_names = saved_additional.keys() | additional_uploads.keys()
+    if (
+        not desc_name
+        or "" in additional_names
+        or desc_name in source_names | additional_names
+        or source_names & additional_names
+    ):
+        return make_response(
+            {"message": "Assignment files must have distinct, valid names"}, HTTPStatus.BAD_REQUEST
+        )
 
-    # Save additional checkpoint files (optional)
-    add_names = []
-    # Process each add_up from request.files.getlist('additionalFiles').
-    for add_up in request.files.getlist("additionalFiles"):
-        if add_up and add_up.filename:
-            orig_name = safe_name(add_up.filename)
-            add_up.save(os.path.join(base_dir, orig_name))
-            add_names.append(orig_name)
+    timestamp = chicago_now()
+    ts = timestamp.strftime("%Y%m%d_%H%M%S")
+    checkpoint_dir = teacher_checkpoint_project_dir(proj, pp, timestamp_hint=ts)
+    while True:
+        base_dir = version_dir(checkpoint_dir, timestamp.strftime("%Y%m%d_%H%M%S"))
+        try:
+            os.makedirs(base_dir)
+            break
+        except FileExistsError:
+            timestamp += timedelta(seconds=1)
 
-    # Persist checkpoint-only paths
+    desc_path = os.path.join(base_dir, desc_name)
+    try:
+        for name, path in (saved_sources | saved_additional).items():
+            shutil.copy2(path, os.path.join(base_dir, name))
+        for name, upload in (solution_uploads | additional_uploads).items():
+            upload.save(os.path.join(base_dir, name))
+        if description_upload:
+            description_upload.save(desc_path)
+        else:
+            shutil.copy2(saved_description, desc_path)
+    except OSError:
+        shutil.rmtree(base_dir, ignore_errors=True)
+        return make_response(
+            {"message": "Failed to save checkpoint files"}, HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+
     pp.solutionpath = base_dir
     pp.AsnDescriptionPath = desc_path
-    pp.AdditionalFilePath = json.dumps(add_names)
+    pp.AdditionalFilePath = json.dumps([*saved_additional, *additional_uploads])
     pp.Language = checkpoint_language
     pp.Enabled = True
     try:
@@ -1903,18 +1914,17 @@ def edit_checkpoint_project_files(
             {"message": "Failed to save checkpoint paths"}, HTTPStatus.INTERNAL_SERVER_ERROR
         )
 
-    # Recompute outputs for this PRACTICE PROBLEM's testcases using this checkpoint solution
-    try:
-        recompute_expected_outputs(
-            project_repo,
-            int(pid),
-            solution_override_path=base_dir,
-            language_override=checkpoint_language,
-            checkpoint_id=int(ppid),
-        )
-    # Ignore this failure and allow the surrounding operation to continue.
-    except Exception:
-        pass
+    if solution_uploads or additional_uploads:
+        try:
+            recompute_expected_outputs(
+                project_repo,
+                pid,
+                solution_override_path=base_dir,
+                language_override=checkpoint_language,
+                checkpoint_id=ppid,
+            )
+        except Exception:
+            pass
 
     return jsonify({"ok": True})
 

@@ -1,6 +1,7 @@
 // DefaultContentImport.tsx: Renders the default content import interface and coordinates its local data and interactions.
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { createPortal } from "react-dom";
 import {
     FaChevronRight,
@@ -43,7 +44,7 @@ const headers = () => ({
 
 // Ends point for this view.
 const endpoint = () =>
-    `${import.meta.env.VITE_API_URL}/assignment_setup/default_content`;
+    `${API_BASE_PATH}/assignment_setup/default_content`;
 
 // Helper for message used by this component.
 const message = (error: unknown) =>

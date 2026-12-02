@@ -122,18 +122,18 @@
     gap: 12px;
 }
 
-.default-import-content > .default-import-actions {
+.default-import-content>.default-import-actions {
     margin-top: 16px;
 }
 
-.default-import-content > .default-import-actions button {
+.default-import-content>.default-import-actions button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
 }
 
-.default-import-content > .default-import-actions button svg {
+.default-import-content>.default-import-actions button svg {
     flex-shrink: 0;
 }
 

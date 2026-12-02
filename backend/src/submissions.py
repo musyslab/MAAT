@@ -17,6 +17,7 @@ from src.core.constants import to_chicago_datetime
 from src.core.models import Projects
 from src.core.models import ClassAssignments
 from src.core.models import Submissions
+from src.core.source_files import ALLOWED_SOURCE_EXTS
 from src.repositories.assignment_repository import AssignmentRepository
 from src.repositories.submission_repository import SubmissionRepository
 from datetime import datetime
@@ -1568,7 +1569,6 @@ def codefinder(
             with open(code_output, "r", encoding="utf-8", errors="replace") as f:
                 files_payload.append({"name": os.path.basename(code_output), "content": f.read()})
         else:
-            allowed_exts = {".py", ".java", ".c", ".h", ".rkt"}
             names = sorted(os.listdir(code_output), key=lambda n: (n != "Main.java", n.lower()))
             # Process each name from names.
             for name in names:
@@ -1576,7 +1576,7 @@ def codefinder(
                 if not os.path.isfile(full):
                     continue
                 _, ext = os.path.splitext(name)
-                if ext.lower() not in allowed_exts:
+                if ext.lower() not in ALLOWED_SOURCE_EXTS:
                     continue
                 # Open the file for reading and close it automatically when this block finishes.
                 with open(full, "r", encoding="utf-8", errors="replace") as f:
@@ -1601,7 +1601,6 @@ def codefinder(
         return resp
 
     # If it's a directory, zip all relevant source files and return the zip
-    allowed_exts = {".py", ".java", ".c", ".h", ".rkt"}
     buf = BytesIO()
     # Open the ZIP archive for the operations below and close it on exit.
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
@@ -1613,7 +1612,7 @@ def codefinder(
             if not os.path.isfile(full):
                 continue
             _, ext = os.path.splitext(name)
-            if ext.lower() not in allowed_exts:
+            if ext.lower() not in ALLOWED_SOURCE_EXTS:
                 continue
             z.write(full, arcname=name)
     buf.seek(0)

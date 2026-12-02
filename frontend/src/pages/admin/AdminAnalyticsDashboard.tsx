@@ -1,6 +1,7 @@
 // AdminAnalyticsDashboard.tsx: Builds the class progress dashboard, including filters and module visibility controls.
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -23,8 +24,6 @@ import LoadingAnimation from "../components/LoadingAnimation";
 import "../../styling/Selection.scss";
 import "../../styling/AdminAnalyticsDashboard.scss";
 
-// Uses the API base URL configured for this deployment.
-const API_URL = import.meta.env.VITE_API_URL;
 const TEST_USER_ID = -1;
 
 // Describes the route params data expected by this file.
@@ -48,6 +47,7 @@ type RawModule = {
     Name: string;
     Start?: string;
     End?: string;
+    EndIso?: string;
     MainProjectId?: number | null;
     MainProjectName?: string;
 };
@@ -82,6 +82,7 @@ type DashboardItem = {
     projectName: string;
     moduleId: number;
     moduleName: string;
+    deadlineMs: number;
     isFirstInModule: boolean;
     checkpointId?: number;
     checkpointNumber?: number;
@@ -109,6 +110,7 @@ type ProgressCell = {
     item: DashboardItem;
     attempts: number;
     lastSubmitted: string;
+    lateLabel: string;
     passed: boolean | null;
     submissionId: number | null;
     grade: string;
@@ -220,6 +222,22 @@ function formatDateTime(value: string): string {
     });
 }
 
+function formatLateness(submittedAt: string, deadlineMs: number): string {
+    const lateMs = Date.parse(submittedAt) - deadlineMs;
+    if (!Number.isFinite(lateMs) || lateMs <= 0) {
+        return "";
+    }
+
+    const totalHours = Math.floor(lateMs / (60 * 60 * 1000));
+    if (totalHours === 0) {
+        return "<1h late";
+    }
+
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return days > 0 ? `${days}d ${hours}h late` : `${hours}h late`;
+}
+
 // Treats missing attempt counts as zero before calculating progress.
 function normalizeAttempts(value: unknown): number {
     if (value === "N/A" || value === null || value === undefined) {
@@ -310,6 +328,7 @@ function normalizeStudentAndCell(
             item,
             attempts,
             lastSubmitted,
+            lateLabel: submissionId === null ? "" : formatLateness(lastSubmitted, item.deadlineMs),
             passed,
             submissionId,
             grade,
@@ -456,7 +475,7 @@ export default function AdminAnalyticsDashboard() {
             try {
                 // Fetches the server data needed for this operation.
                 const classResponse = await axios.get<ClassAccessResponse>(
-                    `${API_URL}/classes/validate_class_access/${classId}`,
+                    `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                     {
                         headers: authHeaders(),
                         params: {
@@ -497,7 +516,7 @@ export default function AdminAnalyticsDashboard() {
             try {
                 // Fetches the server data needed for this operation.
                 const dashboardResponse = await axios.get(
-                    `${API_URL}/analytics-dashboard/analytics_dashboard`,
+                    `${API_BASE_PATH}/analytics-dashboard/analytics_dashboard`,
                     {
                         headers: authHeaders(),
                         params: { class_id: classId, include_test_user: true },
@@ -545,6 +564,7 @@ export default function AdminAnalyticsDashboard() {
                     const moduleId = asNumber(project.ModuleId, 0);
                     const module = moduleById.get(moduleId);
                     const moduleName = module?.Name || "Unassigned Module";
+                    const deadlineMs = Date.parse(module?.EndIso || "");
                     const projectName = project.Name || "Assignment";
                     const isFirstProjectInModule = lastModuleId !== moduleId;
                     const checkpointRows = checkpointsByProjectId[String(projectId)] || [];
@@ -561,6 +581,7 @@ export default function AdminAnalyticsDashboard() {
                             projectName,
                             moduleId,
                             moduleName,
+                            deadlineMs,
                             isFirstInModule: isFirstProjectInModule && index === 0,
                             checkpointId: checkpoint.checkpointId,
                             checkpointNumber: checkpoint.checkpointNumber,
@@ -577,6 +598,7 @@ export default function AdminAnalyticsDashboard() {
                         projectName,
                         moduleId,
                         moduleName,
+                        deadlineMs,
                         isFirstInModule: isFirstProjectInModule && checkpoints.length === 0,
                         label: `${moduleName}: Main Program`,
                         shortLabel: "Main Program",
@@ -920,7 +942,7 @@ export default function AdminAnalyticsDashboard() {
 
         try {
             await axios.post(
-                `${API_URL}/assignment_permissions/set_student_module_visibility`,
+                `${API_BASE_PATH}/assignment_permissions/set_student_module_visibility`,
                 {
                     class_id: classId,
                     student_id: userId,
@@ -973,7 +995,7 @@ export default function AdminAnalyticsDashboard() {
         try {
             // Sends this operation and its payload to the server.
             const response = await axios.post(
-                `${API_URL}/assignment_permissions/set_module_visibility_for_all`,
+                `${API_BASE_PATH}/assignment_permissions/set_module_visibility_for_all`,
                 {
                     class_id: classId,
                     module_id: moduleId,
@@ -1179,7 +1201,12 @@ export default function AdminAnalyticsDashboard() {
                         ) : null}
 
                         {cell?.lastSubmitted && cell.lastSubmitted !== "N/A" ? (
-                            <span>{formatDateTime(cell.lastSubmitted)}</span>
+                            <div className="analytics-cell-submission-time">
+                                <span>{formatDateTime(cell.lastSubmitted)}</span>
+                                {cell.lateLabel ? (
+                                    <span className="analytics-late-pill">{cell.lateLabel}</span>
+                                ) : null}
+                            </div>
                         ) : null}
 
                         {status !== "skipped" && cellHasGrade ? (
@@ -1257,11 +1284,6 @@ export default function AdminAnalyticsDashboard() {
             <div className="pageTitle">
                 {className ? `${className} Analytics Dashboard` : "Analytics Dashboard"}
             </div>
-
-            <p className="analytics-subtitle">
-                View each student's progress across every module checkpoint and main program in this class.
-                Use the visibility controls to preview which modules students can see.
-            </p>
 
             {error ? (
                 <section className="analytics-error" role="alert">

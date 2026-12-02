@@ -1,6 +1,7 @@
 // AdminClassSelect.tsx: Renders the admin class select interface and coordinates its local data and interactions.
 import { Component, KeyboardEvent } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { Link, NavigateFunction, useNavigate, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet'
 import MenuComponent from '../components/MenuComponent'
@@ -88,7 +89,7 @@ class AdminClassSelectInner extends Component<AdminClassSelectProps, ClassState>
         })
 
         axios
-            .get(import.meta.env.VITE_API_URL + `/classes/get_classes_and_ids?school_id=${schoolId}&include_school=true`, {
+            .get(API_BASE_PATH + `/classes/get_classes_and_ids?school_id=${schoolId}&include_school=true`, {
                 headers: {
                     Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}`
                 }

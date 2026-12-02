@@ -2,6 +2,7 @@
 import { Component } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import {
     FaHome,
     FaSignInAlt,
@@ -51,7 +52,7 @@ class MenuComponent extends Component {
         }
 
         axios
-            .get(`${import.meta.env.VITE_API_URL}/auth/access_summary`, {
+            .get(`${API_BASE_PATH}/auth/access_summary`, {
                 headers: {
                     Authorization: `Bearer ${token}`,
                 },

@@ -18,7 +18,7 @@ classes_api = Blueprint("classes_api", __name__)
 error_api = Blueprint("error_api", __name__)
 office_hours_api = Blueprint("office_hours_api", __name__)
 plagiarism_api = Blueprint("plagiarism_api", __name__)
-python_ide_api = Blueprint("python_ide_api", __name__)
+ide_api = Blueprint("ide_api", __name__)
 schools_api = Blueprint("schools_api", __name__)
 submissions_api = Blueprint("submissions_api", __name__)
 upload_api = Blueprint("upload_api", __name__)
@@ -35,7 +35,7 @@ FEATURE_BLUEPRINTS = (
     ("error", error_api),
     ("office_hours", office_hours_api),
     ("plagiarism", plagiarism_api),
-    ("python_ide", python_ide_api),
+    ("ide", ide_api),
     ("schools", schools_api),
     ("submissions", submissions_api),
     ("upload", upload_api),

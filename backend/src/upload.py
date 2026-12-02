@@ -11,7 +11,8 @@ Endpoints use /api/upload/<handler_name>."""
 from flask_jwt_extended import current_user
 from src.core.models import ClassAssignments
 from src.core.database import db
-from src.core.constants import STUDENT_ROLE
+from src.core.constants import GRADING_SCRIPT_PATH, STUDENT_ROLE
+from src.core.source_files import GRADER_UPLOAD_EXTENSIONS
 from datetime import datetime
 from src.core.models import StudentCheckpointSkips
 from src.core.models import StudentCooldownSkips
@@ -116,21 +117,6 @@ def user_id_is_enrolled_in_class(user_id: int, class_id: int) -> bool:
 
 
 
-ALLOWED_EXTENSIONS_BY_LANGUAGE = {
-    "py": [".py"],
-    "python": [".py"],
-    "python3": [".py"],
-    "java": [".java"],
-    "c": [".c"],
-    "racket": [".rkt"],
-    "rkt": [".rkt"],
-    "scheme": [".rkt"],
-}
-
-
-ALLOWED_SOURCE_EXTENSIONS = {".py", ".java", ".c", ".rkt"}
-
-
 CHECKPOINT_SUBMISSION_COOLDOWN_AFTER_ATTEMPT = {1: 0, 2: 60, 3: 120, 4: 300}
 
 
@@ -152,16 +138,16 @@ MAIN_PROJECT_COMPLETION_STARS = 3
 EARLY_START_MULTIPLIER = 2
 
 
-PYTHON_IDE_MAX_SOURCE_BYTES = 256 * 1024
+IDE_MAX_SOURCE_BYTES = 256 * 1024
 
 
-PYTHON_IDE_MAX_STDIN_BYTES = 64 * 1024
+IDE_MAX_STDIN_BYTES = 64 * 1024
 
 
-PYTHON_IDE_MAX_OUTPUT_BYTES = 256 * 1024
+IDE_MAX_OUTPUT_BYTES = 256 * 1024
 
 
-PYTHON_IDE_TIMEOUT_SECONDS = 120
+IDE_TIMEOUT_SECONDS = 120
 
 
 # Helpers for uploads time.
@@ -456,36 +442,6 @@ def load_grader_status(json_out: str) -> tuple[bool, dict]:
 # Sanitize uploaded filenames and build stable student assignment directories.
 
 
-def allowed_file(filename: str) -> bool:
-    """Handle allowed file for this component.
-
-    Inputs: filename."""
-    # Return an empty or negative result when this guard matches.
-    if not filename or "." not in filename:
-        return False
-
-    _, extension = os.path.splitext(filename)
-    return extension.lower() in ALLOWED_SOURCE_EXTENSIONS
-
-
-def expected_extensions_for_language(language: str) -> list[str]:
-    """Handle expected extensions for language for this component.
-
-    Inputs: language."""
-    raw = str(language or "").strip().lower()
-    normalized = normalize_grader_language(raw)
-
-    # Handle the case where raw in ALLOWED_EXTENSIONS_BY_LANGUAGE.
-    if raw in ALLOWED_EXTENSIONS_BY_LANGUAGE:
-        return ALLOWED_EXTENSIONS_BY_LANGUAGE[raw]
-
-    # Handle the case where normalized in ALLOWED_EXTENSIONS_BY_LANGUAGE.
-    if normalized in ALLOWED_EXTENSIONS_BY_LANGUAGE:
-        return ALLOWED_EXTENSIONS_BY_LANGUAGE[normalized]
-
-    return []
-
-
 def sanitize_fs_name(value: str) -> str:
     """Handle sanitize fs name for this component.
 
@@ -574,6 +530,31 @@ def resolve_additional_files_payload(owner, solution_path: str) -> str:
     # Convert this failure into the fallback result or error response below.
     except Exception:
         return ""
+
+
+def editor_solution_settings(owner, solution_path: str) -> tuple[str, bool]:
+    """Identify the editor language and file mode from the assigned solution."""
+    if os.path.isfile(solution_path):
+        names = [os.path.basename(solution_path)]
+    elif os.path.isdir(solution_path):
+        additional = json.loads(resolve_additional_files_payload(owner, solution_path) or "{}")
+        excluded = {os.path.basename(path) for path in additional.get("files", [])}
+        excluded.add(os.path.basename(getattr(owner, "AsnDescriptionPath", "") or ""))
+        try:
+            with os.scandir(solution_path) as entries:
+                names = [e.name for e in entries if e.name not in excluded and e.is_file()]
+        except OSError:
+            return "", False
+    else:
+        return "", False
+
+    extensions = [os.path.splitext(name)[1].lower() for name in names]
+    matches = [(lang, extensions.count(ext)) for lang, ext in GRADER_UPLOAD_EXTENSIONS.items()
+               if ext in extensions]
+    if len(matches) != 1:
+        return "", False
+    language, count = matches[0]
+    return language, count > 1
 
 
 # Determine valid upload destinations and enforce checkpoint submission order.
@@ -917,20 +898,6 @@ def file_upload(
     if not upload_files:
         return make_response({"message": "No selected file"}, HTTPStatus.BAD_REQUEST)
 
-    # Return the response below when this validation or access check matches.
-    if not all(allowed_file(f.filename) for f in upload_files):
-        return make_response(
-            {"message": "Unsupported file type"},
-            HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-        )
-
-    safe_filenames = [safe_upload_filename(f.filename) for f in upload_files]
-    if len(safe_filenames) != len(set(safe_filenames)):
-        return make_response(
-            {"message": "Uploaded filenames must be unique after sanitization"},
-            HTTPStatus.BAD_REQUEST,
-        )
-
     owner = checkpoint if checkpoint is not None else project
 
     effective_language = (
@@ -963,58 +930,34 @@ def file_upload(
             HTTPStatus.BAD_REQUEST,
         )
 
-    grader_language = normalize_grader_language(effective_language, solution_path)
+    editor_language, allow_multiple = editor_solution_settings(owner, solution_path)
+    grader_language = editor_language or normalize_grader_language(effective_language, solution_path)
 
-    # Return the response below when this validation or access check matches.
-    if submission_method == "editor" and grader_language != "py":
+    if submission_method == "editor":
+        if not editor_language:
+            return make_response({"message": "No supported solution for the editor."}, HTTPStatus.BAD_REQUEST)
+        if len(upload_files) > 1 and not allow_multiple:
+            return make_response({"message": "This solution accepts one editor file."}, HTTPStatus.BAD_REQUEST)
+
+    expected_extension = GRADER_UPLOAD_EXTENSIONS.get(grader_language)
+    if expected_extension is None:
         return make_response(
-            {"message": "The Python editor can only submit Python assignments"},
-            HTTPStatus.BAD_REQUEST,
-        )
-
-    expected_extensions = expected_extensions_for_language(effective_language)
-
-    if not expected_extensions:
-        expected_extensions = expected_extensions_for_language(grader_language)
-
-    # Return the response below when this validation or access check matches.
-    if not expected_extensions:
-        return make_response(
-            {"message": "Unsupported language"},
+            {"message": "Uploads are unavailable for this assignment's language."},
             HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
         )
 
-    submitted_extensions = [os.path.splitext(f.filename)[1].lower() for f in upload_files]
+    if any(os.path.splitext(f.filename)[1].lower() != expected_extension for f in upload_files):
+        return make_response(
+            {"message": f"Only {expected_extension} files are accepted for this assignment."},
+            HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+        )
 
-    if grader_language == "java":
-        invalid_java_files = [
-            f.filename for f in upload_files if os.path.splitext(f.filename)[1].lower() != ".java"
-        ]
-
-        # Return the response below when this validation or access check matches.
-        if invalid_java_files:
-            return make_response(
-                {"message": ("Selected project expects Java: upload one or more .java files.")},
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-            )
-    else:
-        # Return the response below when this validation or access check matches.
-        if len(upload_files) != 1:
-            return make_response(
-                {"message": ("Only Java projects support multi-file student uploads.")},
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-            )
-
-        if submitted_extensions[0] not in expected_extensions:
-            readable = ", ".join(expected_extensions)
-            return make_response(
-                {
-                    "message": (
-                        f"Selected project expects {readable}: upload the correct file type."
-                    )
-                },
-                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
-            )
+    safe_filenames = [safe_upload_filename(f.filename) for f in upload_files]
+    if len(safe_filenames) != len(set(safe_filenames)):
+        return make_response(
+            {"message": "Uploaded filenames must be unique after sanitization"},
+            HTTPStatus.BAD_REQUEST,
+        )
 
     # Store submission times and folder timestamps in Chicago, including DST.
     ts_now = chicago_now()
@@ -1036,8 +979,7 @@ def file_upload(
     submission_dir = tempfile.mkdtemp(prefix=f"{ts_stamp}_", dir=user_bucket)
 
     # Process each upload_file from upload_files.
-    for upload_file in upload_files:
-        safe_filename = safe_upload_filename(upload_file.filename)
+    for upload_file, safe_filename in zip(upload_files, safe_filenames):
         destination = os.path.join(submission_dir, safe_filename)
         upload_file.save(destination)
 
@@ -1049,7 +991,6 @@ def file_upload(
     except TypeError:
         testcase_info_json = project_repo.testcases_to_json(int(project.Id))
 
-    grading_script = "/tabot-files/grading-scripts/grade.py"
     project_id_arg = str(project.Id)
     class_id_arg = str(class_id)
 
@@ -1057,7 +998,7 @@ def file_upload(
 
     cmd = [
         sys.executable,
-        grading_script,
+        GRADING_SCRIPT_PATH,
         str(username),
         grader_language,
         str(testcase_info_json),

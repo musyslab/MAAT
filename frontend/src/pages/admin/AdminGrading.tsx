@@ -2,6 +2,7 @@
 // AdminGrading.tsx
 import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet'
 import MenuComponent from '../components/MenuComponent'
@@ -123,7 +124,7 @@ export function AdminGrading() {
         setErrorDefsError(null)
 
         axios
-            .get(`${import.meta.env.VITE_API_URL}/ai_suggestions/grading_error_defs`, {
+            .get(`${API_BASE_PATH}/ai_suggestions/grading_error_defs`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then((response) => {
@@ -363,7 +364,7 @@ export function AdminGrading() {
         try {
             // Sends this operation and its payload to the server.
             const res = await axios.post(
-                `${import.meta.env.VITE_API_URL}/ai_suggestions/grading_suggestions`,
+                `${API_BASE_PATH}/ai_suggestions/grading_suggestions`,
                 {
                     submissionId: submissionId,
                     startLine: range.start,
@@ -610,7 +611,7 @@ export function AdminGrading() {
 
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/submissions/recentsubproject`,
+                `${API_BASE_PATH}/submissions/recentsubproject`,
                 { project_id: pid, checkpoint: isCheckpoint, checkpoint_id: checkpointId ?? null },
                 {
                     signal: controller.signal,
@@ -680,7 +681,7 @@ export function AdminGrading() {
         setSavedGradingLoading(true)
 
         axios
-            .get(`${import.meta.env.VITE_API_URL}/submissions/get_grading/${submissionId}`, {
+            .get(`${API_BASE_PATH}/submissions/get_grading/${submissionId}`, {
                 signal: controller.signal,
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
@@ -868,7 +869,7 @@ export function AdminGrading() {
 
         axios
             .post(
-                `${import.meta.env.VITE_API_URL}/submissions/save_grading`,
+                `${API_BASE_PATH}/submissions/save_grading`,
                 {
                     submissionId: submissionId,
                     grade: grade,

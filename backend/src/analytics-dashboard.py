@@ -508,6 +508,7 @@ def analytics_dashboard(project_repo: AssignmentRepository = Provide[Container.p
                     "Name": str(module.Name or ""),
                     "Start": module.Start.strftime("%x %X") if module.Start else "",
                     "End": module.End.strftime("%x %X") if module.End else "",
+                    "EndIso": analytics_iso(module.End),
                     "MainProjectId": (
                         int(project_by_module_id[int(module.Id)].Id)
                         if int(module.Id) in project_by_module_id

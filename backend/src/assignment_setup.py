@@ -10,6 +10,7 @@ Endpoints use /api/assignment_setup/<handler_name>."""
 import re
 from src.core.models import Modules
 from src.repositories.assignment_repository import AssignmentRepository
+from src.core.source_files import ALLOWED_SOURCE_EXTS, solution_language
 import json
 import os
 from src.core.container import Container
@@ -325,7 +326,6 @@ def create_project(project_repo: AssignmentRepository = Provide[Container.projec
 
     Inputs: project_repo."""
     # Defer shared feature imports until the request or helper call.
-    from src.assignment_materials import ALLOWED_SOURCE_EXTS
     from src.assignment_permissions import access_denied_response
     from src.assignment_permissions import is_staff_user
     from src.assignment_materials import teacher_main_project_dir_for_new
@@ -348,21 +348,21 @@ def create_project(project_repo: AssignmentRepository = Provide[Container.projec
     if not is_staff_user():
         return access_denied_response()
 
-    # Validate solution files (multi-file)
-    solution_uploads = request.files.getlist("solutionFiles")
-    solution_uploads = [f for f in solution_uploads if f and f.filename]
-    # Return the response below when this validation or access check matches.
-    if not solution_uploads:
-        return make_response({"message": "No selected solution files"}, HTTPStatus.BAD_REQUEST)
+    solution_uploads = [
+        (safe_name(upload.filename), upload)
+        for upload in request.files.getlist("solutionFiles")
+        if upload and upload.filename
+    ]
+    try:
+        language = solution_language([filename for filename, _ in solution_uploads])
+    except ValueError as exc:
+        return make_response({"message": str(exc)}, HTTPStatus.BAD_REQUEST)
     # Return the response below when this validation or access check matches.
     if "assignmentdesc" not in request.files or not request.files["assignmentdesc"].filename:
         return make_response({"message": "No assignment description file"}, HTTPStatus.BAD_REQUEST)
 
     # Read form
     name = request.form.get("name", "")
-    # Read this input from the incoming HTTP request.
-    language = request.form.get("language", "")
-    # Read this input from the incoming HTTP request.
     class_id = request.form.get("class_id", "")
     # Stop here when the caller does not have the required access.
     if not user_can_access_class_id(parse_int(class_id, 0)):
@@ -372,7 +372,7 @@ def create_project(project_repo: AssignmentRepository = Provide[Container.projec
     module_id = request.form.get("module_id", "").strip()
 
     # Return the response below when this validation or access check matches.
-    if name == "" or language == "":
+    if not name:
         return make_response("Error in form", HTTPStatus.BAD_REQUEST)
 
     ts = ts_str()
@@ -391,17 +391,8 @@ def create_project(project_repo: AssignmentRepository = Provide[Container.projec
     path = version_dir(proj_dir_path, ts)
     # Ensure the destination directory exists before writing files there.
     os.makedirs(path, exist_ok=True)
-    # Process each up from solution_uploads.
-    for up in solution_uploads:
-        orig = safe_name(up.filename)
-        ext = os.path.splitext(orig)[1].lower()
-        # Return the response below when this validation or access check matches.
-        if ext not in ALLOWED_SOURCE_EXTS:
-            return make_response(
-                {"message": f"Unsupported file type: {ext}"}, HTTPStatus.BAD_REQUEST
-            )
-        dst = os.path.join(path, orig)
-        up.save(dst)
+    for filename, upload in solution_uploads:
+        upload.save(os.path.join(path, filename))
 
     ad = request.files["assignmentdesc"]
     ad_name = safe_name(ad.filename or "assignment.pdf")
@@ -456,7 +447,6 @@ def edit_project(project_repo: AssignmentRepository = Provide[Container.project_
 
     Inputs: project_repo."""
     # Defer shared feature imports until the request or helper call.
-    from src.assignment_materials import ALLOWED_SOURCE_EXTS
     from src.assignment_permissions import access_denied_response
     from src.assignment_permissions import is_staff_user
     from src.assignment_materials import pick_latest_version_dir
@@ -512,6 +502,17 @@ def edit_project(project_repo: AssignmentRepository = Provide[Container.project_
     if not existing_proj:
         return make_response({"message": "Project not found"}, HTTPStatus.NOT_FOUND)
 
+    solution_uploads = [
+        (safe_name(upload.filename), upload)
+        for upload in request.files.getlist("solutionFiles")
+        if upload and upload.filename
+    ]
+    if solution_uploads:
+        try:
+            language = solution_language([filename for filename, _ in solution_uploads])
+        except ValueError as exc:
+            return make_response({"message": str(exc)}, HTTPStatus.BAD_REQUEST)
+
     # Preserve the original filesystem project name even if the display name changes.
     proj_dir = teacher_main_project_dir(existing_proj, timestamp_hint=ts)
     # Ensure the destination directory exists before writing files there.
@@ -522,9 +523,6 @@ def edit_project(project_repo: AssignmentRepository = Provide[Container.project_
     assignmentdesc_path = project_repo.get_project_desc_path(pid)
     add_path = getattr(existing_proj, "AdditionalFilePath", "") if existing_proj else ""
 
-    # Determine whether we need to mint a new version directory
-    solution_uploads = request.files.getlist("solutionFiles")
-    solution_uploads = [f for f in solution_uploads if f and f.filename]
     solution_changed = False
     # Read this input from the incoming HTTP request.
     ad = request.files.get("assignmentdesc")
@@ -571,17 +569,8 @@ def edit_project(project_repo: AssignmentRepository = Provide[Container.project_
         # Ignore this failure and allow the surrounding operation to continue.
         except Exception:
             pass
-        # Process each up from solution_uploads.
-        for up in solution_uploads:
-            orig = safe_name(up.filename)
-            ext = os.path.splitext(orig)[1].lower()
-            # Return the response below when this validation or access check matches.
-            if ext not in ALLOWED_SOURCE_EXTS:
-                return make_response(
-                    {"message": f"Unsupported file type: {ext}"}, HTTPStatus.BAD_REQUEST
-                )
-            dst = os.path.join(path, orig)
-            up.save(dst)
+        for filename, upload in solution_uploads:
+            upload.save(os.path.join(path, filename))
         solution_changed = True
 
     # If a new assignment description was uploaded, save into the version folder

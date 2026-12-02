@@ -8,6 +8,7 @@ import {
     useState,
 } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { createPortal } from "react-dom";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -482,7 +483,7 @@ export default function AdminModuleList() {
 
         axios
             .get<ClassAccessResponse>(
-                `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${classId}`,
+                `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                 {
                     headers: authHeader(),
                     params: {
@@ -509,7 +510,7 @@ export default function AdminModuleList() {
 
         axios
             .get(
-                `${import.meta.env.VITE_API_URL}/assignment_tracking/get_modules_by_class_id?id=${classId}`,
+                `${API_BASE_PATH}/assignment_tracking/get_modules_by_class_id?id=${classId}`,
                 {
                     headers: authHeader(),
                 },
@@ -728,7 +729,7 @@ export default function AdminModuleList() {
         try {
             setSavingEditModule(true);
             await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/update_module`,
+                `${API_BASE_PATH}/assignment_setup/update_module`,
                 {
                     module_id: editingModuleId,
                     name: trimmedName,
@@ -925,7 +926,7 @@ export default function AdminModuleList() {
             setSavingModule(true);
             // Sends this operation and its payload to the server.
             const res = await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/create_module`,
+                `${API_BASE_PATH}/assignment_setup/create_module`,
                 {
                     class_id: Number(classId),
                     name: trimmedName,

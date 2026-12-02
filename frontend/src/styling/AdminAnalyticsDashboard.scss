@@ -786,6 +786,24 @@
         line-height: 1.18;
     }
 
+    .analytics-cell-submission-time {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem 0.35rem;
+    }
+
+    .analytics-late-pill {
+        padding: 0.12rem 0.35rem;
+        border: 1px solid #fed7aa;
+        border-radius: 999px;
+        background: #ffedd5;
+        color: #9a3412;
+        font-size: 0.64rem;
+        font-weight: 850;
+        white-space: nowrap;
+    }
+
     .analytics-cell-actions {
         display: flex;
         flex-direction: column;

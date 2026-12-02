@@ -1,6 +1,7 @@
 // AdminOfficeHours.tsx: Displays the office-hours queue and manages helping sessions.
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { useParams } from "react-router-dom";
 import { FaCheck, FaClock, FaPlay, FaRedo } from "react-icons/fa";
@@ -190,7 +191,7 @@ export default function AdminOfficeHours() {
         try {
             // Fetches the server data needed for this operation.
             const response = await axios.get<OfficeHoursQueueResponse>(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_queue`,
+                `${API_BASE_PATH}/office_hours/office_hours_queue`,
                 {
                     headers: authHeader(),
                     params: { class_id: classId },
@@ -220,7 +221,7 @@ export default function AdminOfficeHours() {
         setClassName("");
         axios
             .get<ClassAccessResponse>(
-                `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${classId}`,
+                `${API_BASE_PATH}/classes/validate_class_access/${classId}`,
                 {
                     signal: controller.signal,
                     headers: authHeader(),
@@ -288,7 +289,7 @@ export default function AdminOfficeHours() {
         try {
             // Sends this operation and its payload to the server.
             const response = await axios.post<OfficeHoursQueueResponse>(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_start_session`,
+                `${API_BASE_PATH}/office_hours/office_hours_start_session`,
                 { class_id: classId },
                 { headers: authHeader() },
             );
@@ -319,7 +320,7 @@ export default function AdminOfficeHours() {
         try {
             // Sends this operation and its payload to the server.
             const response = await axios.post<OfficeHoursQueueResponse>(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_help_student`,
+                `${API_BASE_PATH}/office_hours/office_hours_help_student`,
                 {
                     class_id: classId,
                     student_id: studentId,
@@ -353,7 +354,7 @@ export default function AdminOfficeHours() {
         try {
             // Sends this operation and its payload to the server.
             const response = await axios.post<OfficeHoursQueueResponse>(
-                `${import.meta.env.VITE_API_URL}/office_hours/office_hours_complete_student`,
+                `${API_BASE_PATH}/office_hours/office_hours_complete_student`,
                 {
                     class_id: classId,
                     student_id: studentId,

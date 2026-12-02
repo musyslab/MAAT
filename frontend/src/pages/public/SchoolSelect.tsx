@@ -1,6 +1,7 @@
 // SchoolSelect.tsx: Renders the school select interface and coordinates its local data and interactions.
 import { Component, KeyboardEvent } from 'react'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import { NavigateFunction, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet'
 import MenuComponent from '../components/MenuComponent'
@@ -120,13 +121,13 @@ class SchoolSelectInner extends Component<SchoolSelectProps, SchoolState> {
 
         // Fetches the server data needed for this operation.
         const teachingRequest = axios.get(
-            import.meta.env.VITE_API_URL + `/classes/get_classes_and_ids?include_school=true&role_context=admin`,
+            API_BASE_PATH + `/classes/get_classes_and_ids?include_school=true&role_context=admin`,
             { headers }
         )
 
         // Fetches the server data needed for this operation.
         const studentRequest = axios.get(
-            import.meta.env.VITE_API_URL + `/classes/get_classes_and_ids?include_school=true&role_context=student`,
+            API_BASE_PATH + `/classes/get_classes_and_ids?include_school=true&role_context=student`,
             { headers }
         )
 

@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import ErrorBoundary from './ErrorComponent'
 
 // Describes the route scope data expected by this file.
@@ -195,12 +196,12 @@ const ProtectedRoute = ({ children }: { children?: React.ReactNode }) => {
         const accessRequest = async () => {
           if (scope.classId) {
             await axios.get(
-              `${import.meta.env.VITE_API_URL}/classes/validate_class_access/${scope.classId}?school_id=${scope.schoolId}&role_context=${roleContext}`,
+              `${API_BASE_PATH}/classes/validate_class_access/${scope.classId}?school_id=${scope.schoolId}&role_context=${roleContext}`,
               { headers }
             )
           } else {
             await axios.get(
-              `${import.meta.env.VITE_API_URL}/classes/get_classes_and_ids?school_id=${scope.schoolId}&role_context=${roleContext}`,
+              `${API_BASE_PATH}/classes/get_classes_and_ids?school_id=${scope.schoolId}&role_context=${roleContext}`,
               { headers }
             )
           }

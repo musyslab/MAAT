@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { FaMicrosoft } from "react-icons/fa";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Helmet } from "react-helmet";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { PublicClientApplication } from "@azure/msal-browser";
@@ -124,7 +125,6 @@ function loadGoogleScript(): Promise<void> {
 
 // Renders the login interface and coordinates its local data and interactions.
 function Login() {
-  const apiBase = (import.meta.env.VITE_API_URL as string) || "";
   const [searchParams] = useSearchParams();
   const requestedSchoolId = Number(searchParams.get("school_id") || 0);
   const selectedSchoolId =
@@ -133,9 +133,9 @@ function Login() {
   const storedToken = localStorage.getItem("AUTOTA_AUTH_TOKEN");
   const initialLoggedIn = Boolean(
     storedToken &&
-      storedToken.trim() &&
-      storedToken.trim().toLowerCase() !== "null" &&
-      storedToken.trim().toLowerCase() !== "undefined"
+    storedToken.trim() &&
+    storedToken.trim().toLowerCase() !== "null" &&
+    storedToken.trim().toLowerCase() !== "undefined"
   );
 
   // Keeps the values that drive this component’s display and user interactions in React state.
@@ -197,7 +197,7 @@ function Login() {
 
     try {
       // Fetches the server data needed for this operation.
-      const res = await axios.get(`${apiBase}/classes/get_class_labs?school_id=${selectedSchoolId}`);
+      const res = await axios.get(`${API_BASE_PATH}/classes/get_class_labs?school_id=${selectedSchoolId}`);
       if (currentSchoolRef.current !== selectedSchoolId) return;
       const sectionClasses = Array.isArray(res.data) ? (res.data as Array<ClassJson>) : [];
 
@@ -224,7 +224,7 @@ function Login() {
       console.error(err);
       setNewUserError("Could not load class options.");
     }
-  }, [apiBase, selectedSchoolId]);
+  }, [selectedSchoolId]);
 
   // Synchronizes this component with the values listed in the dependency array.
   useEffect(() => {
@@ -237,7 +237,7 @@ function Login() {
     setErrorMessage("");
 
     axios
-      .get(`${apiBase}/auth/oauth_config?school_id=${selectedSchoolId}`, { signal: controller.signal })
+      .get(`${API_BASE_PATH}/auth/oauth_config?school_id=${selectedSchoolId}`, { signal: controller.signal })
       .then((res) => {
         if (controller.signal.aborted) return;
         setOAuthConfig(res.data as OAuthConfig);
@@ -247,7 +247,7 @@ function Login() {
         setErrorMessage(err.response?.data?.message || "Login is not configured for this school.");
       });
     return () => controller.abort();
-  }, [apiBase, selectedSchoolId]);
+  }, [selectedSchoolId]);
 
   // Loads or refreshes view data when the dependencies below change.
   useEffect(() => {
@@ -264,7 +264,7 @@ function Login() {
 
       try {
         // Sends this operation and its payload to the server.
-        const res = await axios.post(`${apiBase}/auth/oauth_login`, {
+        const res = await axios.post(`${API_BASE_PATH}/auth/oauth_login`, {
           provider,
           id_token: idToken,
           school_id: selectedSchoolId,
@@ -285,7 +285,7 @@ function Login() {
         setIsLoading(false);
       }
     },
-    [apiBase, persistSession, resetNewUserSelections, selectedSchoolId]
+    [persistSession, resetNewUserSelections, selectedSchoolId]
   );
 
   // Loads or refreshes view data when the dependencies below change.
@@ -390,10 +390,10 @@ function Login() {
 
     const newLectureOptions = selectedClass
       ? selectedClass.lectures.map((lecture) => ({
-          key: lecture.id,
-          text: lecture.name,
-          value: lecture.id,
-        }))
+        key: lecture.id,
+        text: lecture.name,
+        value: lecture.id,
+      }))
       : [];
 
     setClassId(value);
@@ -431,7 +431,7 @@ function Login() {
 
     try {
       // Sends this operation and its payload to the server.
-      const res = await axios.post(`${apiBase}/auth/create_oauth_user`, {
+      const res = await axios.post(`${API_BASE_PATH}/auth/create_oauth_user`, {
         signup_token: oauthSignupToken,
         id: studentNumber,
         school_id: selectedSchoolId,

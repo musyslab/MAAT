@@ -4,6 +4,7 @@ import MenuComponent from '../components/MenuComponent'
 import { Helmet } from 'react-helmet'
 import { useParams, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
+import { API_BASE_PATH } from '../../api'
 import '../../styling/AdminProjectManage.scss'
 import '../../styling/FileUploadCommon.scss'
 import DirectoryBreadcrumbs from '../components/DirectoryBreadcrumbs'
@@ -198,7 +199,6 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         }
     }, [modalOpen, previewOpen])
 
-    const API = import.meta.env.VITE_API_URL
     const authHeader = { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` }
     const isPractice = !!practiceMode
     const practiceProblemId = isPractice && checkpoint_id ? Number(checkpoint_id) : null
@@ -221,10 +221,9 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             ? `Practice Problem${practiceProblemNumber ? ` ${practiceProblemNumber}` : ''}`
             : 'Project')
 
-    const SUPPORTED_RE = /\.(py|c|h|java|rkt|scm|cpp)$/i
-    const SOLUTION_ALLOWED_RE = /\.(py|java|c|h|rkt|scm)$/i
+    const SUPPORTED_RE = /\.(py|java|h|cpp)$/i
     const DESC_ALLOWED_RE = /\.(pdf|docx?|txt)$/i
-    const SOLUTION_ACCEPT = '.py,.java,.c,.h,.rkt,.scm'
+    const SOLUTION_ACCEPT = '.py,.java'
     const DESC_ACCEPT = '.pdf,.doc,.docx,.txt'
 
     const ADD_ALLOWED_RE = /\.(txt)$/i
@@ -296,14 +295,12 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     }
 
     // Describes the solution lang data expected by this file.
-    type SolutionLang = 'java' | 'python' | 'c' | 'racket'
+    type SolutionLang = 'java' | 'python'
     // Helper for solution lang for used by this component.
     const solutionLangFor = (name: string): SolutionLang | null => {
         const lower = name.toLowerCase()
         if (lower.endsWith('.java')) return 'java'
         if (lower.endsWith('.py')) return 'python'
-        if (lower.endsWith('.c') || lower.endsWith('.h')) return 'c'
-        if (lower.endsWith('.rkt') || lower.endsWith('.scm')) return 'racket'
         return null
     }
 
@@ -345,7 +342,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         await Promise.all(
             javaNames.map(async (name) => {
                 try {
-                    const url = new URL(`${API}/assignment_materials/get_source_file`)
+                    const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
                     url.searchParams.set('project_id', String(project_id))
                     url.searchParams.set('relpath', name)
                     url.searchParams.set('practice', isPractice ? 'true' : 'false')
@@ -367,7 +364,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
             // Fetches the server data needed for this operation.
             const res = await axios.get(
-                import.meta.env.VITE_API_URL +
+                API_BASE_PATH +
                 `/assignment_materials/list_solution_files?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
 
                 { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
@@ -416,7 +413,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     }, [ProjectLanguage, SolutionFiles, serverSolutionFileNames, edit, project_id])
 
     const JSON_ICON_RE = /\.json$/i
-    const CODE_ICON_RE = /\.(java|py|c|h|rkt|scm)$/i
+    const CODE_ICON_RE = /\.(java|py)$/i
     const TEXT_ICON_RE = /\.(txt|doc|docx|pdf)$/i
 
     // Returns file icon for this view.
@@ -431,7 +428,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     // Opens local preview for this view.
     async function openLocalPreview(file: File) {
         if (!SUPPORTED_RE.test(file.name)) {
-            window.alert('Preview supports .py .c .h .java .rkt .scm (.cpp optional)')
+            window.alert('Preview supports .py, .java, .cpp, and .h files.')
             return
         }
         const text = await file.text()
@@ -459,7 +456,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
             const parts = await Promise.all(
                 serverSolutionFileNames.map(async (name) => {
-                    const url = new URL(`${API}/assignment_materials/get_source_file`)
+                    const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
                     url.searchParams.set('project_id', String(project_id))
                     url.searchParams.set('relpath', name)
                     url.searchParams.set('practice', isPractice ? 'true' : 'false')
@@ -482,7 +479,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     async function fetchServerFileList(): Promise<string[]> {
 
         const res = await fetch(
-            `${API}/assignment_materials/list_source_files?project_id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+            `${API_BASE_PATH}/assignment_materials/list_source_files?project_id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
             { headers: authHeader }
         )
 
@@ -495,7 +492,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
     // Opens server preview for this view.
     async function openServerPreview(relpath?: string) {
-        const url = new URL(`${API}/assignment_materials/get_source_file`)
+        const url = new URL(`${API_BASE_PATH}/assignment_materials/get_source_file`, window.location.origin)
         url.searchParams.set('project_id', String(project_id))
         if (relpath) url.searchParams.set('relpath', relpath)
 
@@ -584,11 +581,11 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
                 // Fetches the server data needed for this operation.
                 const [tcRes, projRes] = await Promise.all([
                     axios.get(
-                        `${import.meta.env.VITE_API_URL}/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+                        `${API_BASE_PATH}/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
                         { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
                     ),
                     axios.get(
-                        `${import.meta.env.VITE_API_URL}/assignment_tracking/get_project?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
+                        `${API_BASE_PATH}/assignment_tracking/get_project?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`,
                         { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
                     ),
                 ])
@@ -705,7 +702,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         formData.append('id', test.id.toString())
 
         axios
-            .post(import.meta.env.VITE_API_URL + `/assignment_materials/remove_testcase`, formData, {
+            .post(API_BASE_PATH + `/assignment_materials/remove_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(function () {
@@ -721,7 +718,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     // Helper for reloadtests used by this component.
     function reloadtests() {
         return axios
-            .get(import.meta.env.VITE_API_URL + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
+            .get(API_BASE_PATH + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(res => {
@@ -751,7 +748,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
                 formData.append('checkpoint_id', String(practiceProblemId))
             }
 
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/json_add_testcases`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/json_add_testcases`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -786,7 +783,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             setSubmittingProject(true)
             // Sends this operation and its payload to the server.
             const conflictCheck = await axios.post(
-                `${import.meta.env.VITE_API_URL}/assignment_setup/check_time_conflict`,
+                `${API_BASE_PATH}/assignment_setup/check_time_conflict`,
                 {
                     project_id: project_id,
                     class_id: classId,
@@ -822,7 +819,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             formData.append('practice_problems_enabled', 'true')
 
             // Sends this operation and its payload to the server.
-            const res = await axios.post(`${import.meta.env.VITE_API_URL}/assignment_setup/create_project`, formData, {
+            const res = await axios.post(`${API_BASE_PATH}/assignment_setup/create_project`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             const newId = res.data
@@ -876,7 +873,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             formData.append('module_id', moduleId.toString())
             formData.append('practice_problems_enabled', 'true')
 
-            await axios.post(`${import.meta.env.VITE_API_URL}/assignment_setup/edit_project`, formData, {
+            await axios.post(`${API_BASE_PATH}/assignment_setup/edit_project`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -934,7 +931,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
         try {
             setSubmittingTestcase(true)
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/add_or_update_testcase`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/add_or_update_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             await reloadtests()
@@ -958,30 +955,17 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         }
         const arr = Array.from(files)
 
-        if (arr.some(f => !SOLUTION_ALLOWED_RE.test(f.name))) {
-            window.alert('Solution files must be Python (.py), Java (.java), C (.c/.h), or Racket (.rkt/.scm).')
-            target.value = ''
-            setSolutionFiles([])
-            setSolutionFileNames([])
-            setProjectLanguage(edit ? (serverProjectLanguageSnapshot || ProjectLanguage) : '')
-            return
+        const languages = new Set(arr.map(f => solutionLangFor(f.name)))
+        const language = solutionLangFor(arr[0].name)
+        let error = ''
+        if (languages.has(null)) {
+            error = 'Solution files must be Python (.py) or Java (.java).'
+        } else if (languages.size > 1) {
+            error = 'Upload solution files for one language at a time.'
         }
 
-        const langs = new Set(arr.map(f => solutionLangFor(f.name)))
-        langs.delete(null)
-
-        if (langs.size > 1) {
-            window.alert('Do not mix solution file types. Upload files for only ONE language at a time.')
-            target.value = ''
-            setSolutionFiles([])
-            setSolutionFileNames([])
-            setProjectLanguage(edit ? (serverProjectLanguageSnapshot || ProjectLanguage) : '')
-            return
-        }
-
-        const onlyLang = Array.from(langs)[0] as SolutionLang | undefined
-        if (arr.length > 1 && onlyLang !== 'java') {
-            window.alert('Multiple solution files are only supported for Java. Upload a single file for other languages.')
+        if (error) {
+            window.alert(error)
             target.value = ''
             setSolutionFiles([])
             setSolutionFileNames([])
@@ -991,7 +975,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
         setSolutionFiles(arr)
         setSolutionFileNames(arr.map(f => f.name))
-        setProjectLanguage(onlyLang ?? '')
+        setProjectLanguage(language ?? '')
     }
 
     // Handles json file change for this view.
@@ -1039,7 +1023,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
 
             const url =
-                `${import.meta.env.VITE_API_URL}/assignment_materials/getAssignmentDescription?project_id=${project_id}` +
+                `${API_BASE_PATH}/assignment_materials/getAssignmentDescription?project_id=${project_id}` +
                 `&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`
 
             // Fetches the server data needed for this operation.
@@ -1084,7 +1068,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             try {
                 setSubmittingProject(true)
                 await axios.post(
-                    `${import.meta.env.VITE_API_URL}/assignment_setup/rename_checkpoint`,
+                    `${API_BASE_PATH}/assignment_setup/rename_checkpoint`,
                     {
                         project_id,
                         checkpoint_id: practiceProblemId,
@@ -1103,9 +1087,12 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             return
         }
 
-        // File change path: still require both solution + description for the practice upload endpoint
-        if (SolutionFiles.length === 0 || !AssignmentDesc) {
-            window.alert('Please upload practice solution file(s) and a practice assignment description.')
+        if (!hasSavedSolution && SolutionFiles.length === 0) {
+            window.alert('Please upload practice solution file(s).')
+            return
+        }
+        if (!hasSavedAssignmentDescription && !AssignmentDesc) {
+            window.alert('Please upload a practice assignment description.')
             return
         }
 
@@ -1114,13 +1101,13 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             const formData = new FormData()
             formData.append('project_id', project_id.toString())
             SolutionFiles.forEach(f => formData.append('solutionFiles', f))
-            formData.append('assignmentdesc', AssignmentDesc)
+            if (AssignmentDesc) formData.append('assignmentdesc', AssignmentDesc)
             selectedAddFiles.forEach(f => formData.append('additionalFiles', f))
             formData.append('checkpoint_id', String(practiceProblemId))
             formData.append('name', ProjectName)
-            formData.append('language', ProjectLanguage)
+            if (SolutionFiles.length > 0) formData.append('language', ProjectLanguage)
 
-            await axios.post(`${import.meta.env.VITE_API_URL}/assignment_materials/edit_checkpoint_project_files`, formData, {
+            await axios.post(`${API_BASE_PATH}/assignment_materials/edit_checkpoint_project_files`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
 
@@ -1277,7 +1264,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
 
         try {
             setSubmittingTestcase(true)
-            await axios.post(import.meta.env.VITE_API_URL + `/assignment_materials/add_or_update_testcase`, formData, {
+            await axios.post(API_BASE_PATH + `/assignment_materials/add_or_update_testcase`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             await reloadtests()
@@ -1293,7 +1280,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
     // Builds the JSON representation of the current test cases.
     function get_testcase_json() {
         axios
-            .get(import.meta.env.VITE_API_URL + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
+            .get(API_BASE_PATH + `/assignment_materials/get_testcases?id=${project_id}&practice=${isPractice ? 'true' : 'false'}${practiceProblemQuery}`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
             })
             .then(res => {
@@ -1363,7 +1350,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
         try {
             setReorderingTestcases(true)
             await axios.post(
-                import.meta.env.VITE_API_URL + `/assignment_materials/reorder_testcases`,
+                API_BASE_PATH + `/assignment_materials/reorder_testcases`,
                 formData,
                 { headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` } }
             )
@@ -1578,7 +1565,7 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
                                                                 <div className="file-drop-content">
                                                                     <FaCloudUploadAlt className="file-drop-cloud-icon" aria-hidden="true" />
                                                                     <div className="file-drop-message">
-                                                                        Drag &amp; drop your file here or{' '}
+                                                                        Drag &amp; drop files here or{' '}
                                                                         <span className="browse-text">browse</span>
                                                                     </div>
                                                                 </div>

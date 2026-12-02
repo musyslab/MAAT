@@ -1,6 +1,7 @@
 // AdminMenu.tsx: Renders the admin menu interface and coordinates its local data and interactions.
 import { ReactElement, KeyboardEvent, useEffect, useState } from "react";
 import axios from "axios";
+import { API_BASE_PATH } from "../../api";
 import { Link, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet";
 import {
@@ -57,7 +58,7 @@ export default function AdminMenu() {
 
         axios
             .get<ClassAccessResponse>(
-                import.meta.env.VITE_API_URL +
+                API_BASE_PATH +
                 `/classes/validate_class_access/${classId}?school_id=${schoolId}&role_context=admin`,
                 {
                     headers: {
