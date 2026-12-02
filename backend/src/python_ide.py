@@ -20,6 +20,7 @@ from flask import request
 from flask.json import jsonify
 from flask_jwt_extended import jwt_required
 from src.core.blueprints import python_ide_api
+from src.core.constants import GRADING_SCRIPT_PATH
 from src.core.container import Container
 from src.upload import parse_int
 from src.upload import PYTHON_IDE_MAX_SOURCE_BYTES
@@ -250,9 +251,8 @@ def run_python_from_ide(
             HTTPStatus.BAD_REQUEST,
         )
 
-    grading_script = "/tabot-files/grading-scripts/grade.py"
     # Return the response below when this validation or access check matches.
-    if not os.path.isfile(grading_script):
+    if not os.path.isfile(GRADING_SCRIPT_PATH):
         return make_response(
             {"message": "The Judge0 grading service is not configured."},
             HTTPStatus.SERVICE_UNAVAILABLE,
@@ -271,7 +271,7 @@ def run_python_from_ide(
             process = subprocess.run(
                 [
                     sys.executable,
-                    grading_script,
+                    GRADING_SCRIPT_PATH,
                     "IDE",
                     "py",
                     stdin_text,

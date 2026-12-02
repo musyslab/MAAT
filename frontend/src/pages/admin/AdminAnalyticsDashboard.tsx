@@ -1286,11 +1286,6 @@ export default function AdminAnalyticsDashboard() {
                 {className ? `${className} Analytics Dashboard` : "Analytics Dashboard"}
             </div>
 
-            <p className="analytics-subtitle">
-                View each student's progress across every module checkpoint and main program in this class.
-                Use the visibility controls to preview which modules students can see.
-            </p>
-
             {error ? (
                 <section className="analytics-error" role="alert">
                     <FaExclamationTriangle aria-hidden="true" />

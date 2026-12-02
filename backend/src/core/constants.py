@@ -1,4 +1,4 @@
-"""Define shared role identifiers and Chicago-time helpers.
+"""Define shared application constants and Chicago-time helpers.
 
 Use the role values when interpreting persisted class assignments. All application
 wall-clock timestamps are stored as naive America/Chicago values so database
@@ -6,7 +6,11 @@ comparisons and displayed times use one convention across the backend.
 """
 
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
+
+
+GRADING_SCRIPT_PATH = str(Path(__file__).resolve().parents[1] / "grading-scripts" / "grade.py")
 
 
 STUDENT_ROLE = 0

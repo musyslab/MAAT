@@ -12,7 +12,7 @@ from src.core.models import Submissions
 from src.core.database import db
 from sqlalchemy import and_
 from datetime import datetime
-from src.core.constants import chicago_now
+from src.core.constants import GRADING_SCRIPT_PATH, chicago_now
 from src.core.constants import to_chicago_datetime
 from src.core.models import DefaultContentImports
 from src.core.models import Projects
@@ -34,8 +34,8 @@ from sqlalchemy import func
 def normalize_grader_language(language: str, solution_root: str = "") -> str:
     """
     Convert the project language stored/displayed by the app into the token
-    expected by /tabot-files/grading-scripts/grade.py. The UI stores Python as
-    "python", but the grader's language switch uses "py".
+    expected by the bundled grader. The UI stores Python as "python", but
+    the grader's language switch uses "py".
     """
     raw = str(language or "").strip().lower()
     aliases = {
@@ -166,12 +166,11 @@ class AssignmentRepository:
 
     def default_expected_output(self, source, input_data, project_id, class_id, item):
         """Build an imported testcase transcript with the same grader used for manual cases."""
-        grading_script = "/tabot-files/grading-scripts/grade.py"
         # Launch the external command with the execution options below.
         result = subprocess.run(
             [
                 sys.executable,
-                grading_script,
+                GRADING_SCRIPT_PATH,
                 "ADMIN",
                 "py",
                 input_data,
@@ -1282,8 +1281,6 @@ class AssignmentRepository:
                 raise ValueError("Assignment has no solution files")
             project_base = project.solutionpath
 
-        grading_script = "/tabot-files/grading-scripts/grade.py"
-
         add_path = (
             getattr(pp, "AdditionalFilePath", "")
             if pp
@@ -1297,7 +1294,7 @@ class AssignmentRepository:
                 result = subprocess.run(
                     [
                         sys.executable,
-                        grading_script,
+                        GRADING_SCRIPT_PATH,
                         "ADMIN",
                         normalize_grader_language(
                             (pp.Language if (pp and pp.Language) else project.Language), project_base

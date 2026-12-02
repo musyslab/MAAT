@@ -13,7 +13,7 @@ from werkzeug.utils import secure_filename
 from src.core.models import Classes
 import os
 from src.core.models import Modules
-from src.core.constants import chicago_now
+from src.core.constants import GRADING_SCRIPT_PATH, chicago_now
 from src.core.database import db
 from src.core.models import Projects
 from src.core.models import Checkpoints
@@ -1316,13 +1316,12 @@ def run_solution_for_input(
     additional_file_path: str = "",
 ) -> str:
     """
-    Execute code strictly via /tabot-files/grading-scripts/grade.py (ADMIN path).
+    Execute code via the bundled grader in ADMIN mode.
     Returns stdout with normalized newlines; raises on execution failure.
     """
     # Return an empty or negative result when this guard matches.
     if not solution_root or not os.path.exists(solution_root):
         raise ValueError("Solution files are missing")
-    script = "/tabot-files/grading-scripts/grade.py"
 
     # Expand DB-stored additional file names to absolute paths under solution_root.
     add_arg = additional_file_path or ""
@@ -1350,7 +1349,7 @@ def run_solution_for_input(
 
     args = [
         sys.executable,
-        script,
+        GRADING_SCRIPT_PATH,
         "ADMIN",  # student_name triggers admin path
         normalize_grader_language(language, solution_root),  # language as grade.py expects
         input_text or "",  # goes to admin_run(user_input)
@@ -1380,9 +1379,8 @@ def run_solution_for_input(
 def load_tabot_module():
     """
     Try to import tabot as a normal module first.
-    If that fails, load it from /ta-bot/grading-scripts and make sure
-    its directory is on sys.path so sibling imports (output, tests)
-    resolve correctly.
+    If that fails, load the bundled grader and add its directory to
+    sys.path while loading so sibling imports resolve correctly.
     """
     try:
         import tabot as _t
@@ -1392,15 +1390,15 @@ def load_tabot_module():
     except Exception:
         pass
 
-    grading_dir = "/tabot-files/grading-scripts"
-    grading_path = os.path.join(grading_dir, "grade.py")
+    grading_path = GRADING_SCRIPT_PATH
+    grading_dir = os.path.dirname(grading_path)
 
     spec = importlib.util.spec_from_file_location("tabot-files", grading_path)
     # Reject this case with the exception below.
     if not spec or not spec.loader:
         raise ImportError(f"Cannot load spec for {grading_path}")
 
-    # Ensure sibling imports like `from output import *` work
+    # Ensure sibling imports such as judge0 resolve correctly
     sys.path.insert(0, grading_dir)
     try:
         mod = importlib.util.module_from_spec(spec)

@@ -11,7 +11,7 @@ Endpoints use /api/upload/<handler_name>."""
 from flask_jwt_extended import current_user
 from src.core.models import ClassAssignments
 from src.core.database import db
-from src.core.constants import STUDENT_ROLE
+from src.core.constants import GRADING_SCRIPT_PATH, STUDENT_ROLE
 from datetime import datetime
 from src.core.models import StudentCheckpointSkips
 from src.core.models import StudentCooldownSkips
@@ -1049,7 +1049,6 @@ def file_upload(
     except TypeError:
         testcase_info_json = project_repo.testcases_to_json(int(project.Id))
 
-    grading_script = "/tabot-files/grading-scripts/grade.py"
     project_id_arg = str(project.Id)
     class_id_arg = str(class_id)
 
@@ -1057,7 +1056,7 @@ def file_upload(
 
     cmd = [
         sys.executable,
-        grading_script,
+        GRADING_SCRIPT_PATH,
         str(username),
         grader_language,
         str(testcase_info_json),
