@@ -48,6 +48,7 @@ type RawModule = {
     Name: string;
     Start?: string;
     End?: string;
+    EndIso?: string;
     MainProjectId?: number | null;
     MainProjectName?: string;
 };
@@ -82,6 +83,7 @@ type DashboardItem = {
     projectName: string;
     moduleId: number;
     moduleName: string;
+    deadlineMs: number;
     isFirstInModule: boolean;
     checkpointId?: number;
     checkpointNumber?: number;
@@ -109,6 +111,7 @@ type ProgressCell = {
     item: DashboardItem;
     attempts: number;
     lastSubmitted: string;
+    lateLabel: string;
     passed: boolean | null;
     submissionId: number | null;
     grade: string;
@@ -220,6 +223,22 @@ function formatDateTime(value: string): string {
     });
 }
 
+function formatLateness(submittedAt: string, deadlineMs: number): string {
+    const lateMs = Date.parse(submittedAt) - deadlineMs;
+    if (!Number.isFinite(lateMs) || lateMs <= 0) {
+        return "";
+    }
+
+    const totalHours = Math.floor(lateMs / (60 * 60 * 1000));
+    if (totalHours === 0) {
+        return "<1h late";
+    }
+
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return days > 0 ? `${days}d ${hours}h late` : `${hours}h late`;
+}
+
 // Treats missing attempt counts as zero before calculating progress.
 function normalizeAttempts(value: unknown): number {
     if (value === "N/A" || value === null || value === undefined) {
@@ -310,6 +329,7 @@ function normalizeStudentAndCell(
             item,
             attempts,
             lastSubmitted,
+            lateLabel: submissionId === null ? "" : formatLateness(lastSubmitted, item.deadlineMs),
             passed,
             submissionId,
             grade,
@@ -545,6 +565,7 @@ export default function AdminAnalyticsDashboard() {
                     const moduleId = asNumber(project.ModuleId, 0);
                     const module = moduleById.get(moduleId);
                     const moduleName = module?.Name || "Unassigned Module";
+                    const deadlineMs = Date.parse(module?.EndIso || "");
                     const projectName = project.Name || "Assignment";
                     const isFirstProjectInModule = lastModuleId !== moduleId;
                     const checkpointRows = checkpointsByProjectId[String(projectId)] || [];
@@ -561,6 +582,7 @@ export default function AdminAnalyticsDashboard() {
                             projectName,
                             moduleId,
                             moduleName,
+                            deadlineMs,
                             isFirstInModule: isFirstProjectInModule && index === 0,
                             checkpointId: checkpoint.checkpointId,
                             checkpointNumber: checkpoint.checkpointNumber,
@@ -577,6 +599,7 @@ export default function AdminAnalyticsDashboard() {
                         projectName,
                         moduleId,
                         moduleName,
+                        deadlineMs,
                         isFirstInModule: isFirstProjectInModule && checkpoints.length === 0,
                         label: `${moduleName}: Main Program`,
                         shortLabel: "Main Program",
@@ -1179,7 +1202,12 @@ export default function AdminAnalyticsDashboard() {
                         ) : null}
 
                         {cell?.lastSubmitted && cell.lastSubmitted !== "N/A" ? (
-                            <span>{formatDateTime(cell.lastSubmitted)}</span>
+                            <div className="analytics-cell-submission-time">
+                                <span>{formatDateTime(cell.lastSubmitted)}</span>
+                                {cell.lateLabel ? (
+                                    <span className="analytics-late-pill">{cell.lateLabel}</span>
+                                ) : null}
+                            </div>
                         ) : null}
 
                         {status !== "skipped" && cellHasGrade ? (
