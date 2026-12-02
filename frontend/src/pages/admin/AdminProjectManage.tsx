@@ -1103,9 +1103,12 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             return
         }
 
-        // File change path: still require both solution + description for the practice upload endpoint
-        if (SolutionFiles.length === 0 || !AssignmentDesc) {
-            window.alert('Please upload practice solution file(s) and a practice assignment description.')
+        if (!hasSavedSolution && SolutionFiles.length === 0) {
+            window.alert('Please upload practice solution file(s).')
+            return
+        }
+        if (!hasSavedAssignmentDescription && !AssignmentDesc) {
+            window.alert('Please upload a practice assignment description.')
             return
         }
 
@@ -1114,11 +1117,11 @@ const AdminProjectManage = ({ practiceMode = false }: AdminProjectManageProps) =
             const formData = new FormData()
             formData.append('project_id', project_id.toString())
             SolutionFiles.forEach(f => formData.append('solutionFiles', f))
-            formData.append('assignmentdesc', AssignmentDesc)
+            if (AssignmentDesc) formData.append('assignmentdesc', AssignmentDesc)
             selectedAddFiles.forEach(f => formData.append('additionalFiles', f))
             formData.append('checkpoint_id', String(practiceProblemId))
             formData.append('name', ProjectName)
-            formData.append('language', ProjectLanguage)
+            if (SolutionFiles.length > 0) formData.append('language', ProjectLanguage)
 
             await axios.post(`${import.meta.env.VITE_API_URL}/assignment_materials/edit_checkpoint_project_files`, formData, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('AUTOTA_AUTH_TOKEN')}` },
