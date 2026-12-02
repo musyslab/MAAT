@@ -328,6 +328,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
 
   // Keeps the values that drive this component’s display and user interactions in React state.
   const [files, setFiles] = useState<File[]>([]);
+  const [uploadLanguage, setUploadLanguage] = useState<{ scope: string; language: string } | null>(null);
   const [mainJavaFileName, setMainJavaFileName] = useState<string>("");
   const [submissionMethod, setSubmissionMethod] =
     useState<SubmissionMethod>("upload");
@@ -624,10 +625,16 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
   const submissionTypeShortLabel = isCheckpoint ? "Checkpoint" : "Main";
   const canSkipCooldown =
     !isAdminPreview && isCoolingDown && cooldownSkipCost > 0 && starBalance >= cooldownSkipCost;
+  const assignmentLanguage =
+    uploadLanguage?.scope === requestScopeKey ? uploadLanguage.language : "";
+  const uploadExtension =
+    assignmentLanguage === "py" ? ".py" : assignmentLanguage === "java" ? ".java" : "";
+  const uploadUnavailable = Boolean(assignmentLanguage && !uploadExtension);
+  const uploadUnavailableMessage = "Uploads are unavailable for this assignment's language.";
   const hasSelectedProgram =
     submissionMethod === "editor"
       ? pythonIdeEnabled && Boolean(pythonSource.trim())
-      : files.length > 0;
+      : !uploadUnavailable && files.length > 0;
   const canSubmit =
     !passedAllTests &&
     !isCoolingDown &&
@@ -938,16 +945,28 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     setNowMs(Date.now());
   };
 
-  const ALLOWED_EXTS = [".py", ".java", ".c", ".rkt"];
   // Checks java file for this view.
   const isJavaFile = (f: File) => f.name.toLowerCase().endsWith(".java");
   // Checks java file name for this view.
   const isJavaFileName = (n: string) => /\.java$/i.test(n);
 
-  // Checks allowed file name for this view.
-  const isAllowedFileName = (name: string) => {
-    const ext = "." + (name.split(".").pop() || "").toLowerCase();
-    return ALLOWED_EXTS.includes(ext);
+  const uploadFilesError = (selected: File[]) => {
+    if (uploadUnavailable) return uploadUnavailableMessage;
+    const extensions = new Set(
+      selected.map((file) => file.name.slice(file.name.lastIndexOf(".")).toLowerCase()),
+    );
+    if (uploadExtension) {
+      return [...extensions].every((extension) => extension === uploadExtension)
+        ? ""
+        : `Only ${uploadExtension} files are accepted for this assignment.`;
+    }
+    if ([...extensions].some((extension) => extension !== ".py" && extension !== ".java")) {
+      return "Only .py or .java files are allowed.";
+    }
+    if (extensions.size > 1) {
+      return "Upload either Python files or Java files in a single submission.";
+    }
+    return "";
   };
 
   // Stores the previous submission ID for later history comparisons.
@@ -1365,6 +1384,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
   // Synchronizes this component with the values listed in the dependency array.
   useEffect(() => {
     if (!Number.isFinite(cid) || cid <= 0 || project_id <= 0) {
+      setUploadLanguage(null);
       setPythonIdeEnabled(false);
       setSubmissionMethod("upload");
       return;
@@ -1384,6 +1404,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       .then((res) => {
         if (cancelled) return;
 
+        setUploadLanguage({ scope: requestScopeKey, language: String(res?.data?.language || "") });
         const enabled = Boolean(res?.data?.python_ide_enabled);
         setPythonIdeEnabled(enabled);
 
@@ -1398,6 +1419,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       })
       .catch(() => {
         if (cancelled) return;
+        setUploadLanguage(null);
         setPythonIdeEnabled(false);
         setSubmissionMethod("upload");
       });
@@ -1405,7 +1427,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
     return () => {
       cancelled = true;
     };
-  }, [cid, project_id, isCheckpoint, checkpointId]);
+  }, [cid, project_id, isCheckpoint, checkpointId, requestScopeKey]);
 
   // Synchronizes this component with the values listed in the dependency array.
   useEffect(() => {
@@ -1517,46 +1539,24 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       });
   }, [isCheckpoint, checkpointId, project_id, beginScopedRequest]);
 
-  // Handles file change for this view.
-  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    if (passedAllTests) {
-      setFiles([]);
-      setError_Message("");
-      setIsErrorMessageHidden(true);
-      event.currentTarget.value = "";
-      return;
-    }
+  function selectUploadFiles(selected: File[]) {
+    if (passedAllTests || isCoolingDown || !selected.length) return;
 
-    const selected = event.target.files ? Array.from(event.target.files) : [];
-    const valid = selected.filter((f) => isAllowedFileName(f.name));
-
-    if (selected.length && valid.length === 0) {
-      setError_Message("Only .py, .java, .c, or .rkt files are allowed.");
+    const error = uploadFilesError(selected);
+    if (error) {
+      setError_Message(error);
       setIsErrorMessageHidden(false);
-      event.currentTarget.value = "";
-      return;
-    }
-
-    if (selected.length !== valid.length) {
-      setError_Message("Only .py, .java, .c, or .rkt files are allowed.");
-      setIsErrorMessageHidden(false);
-      event.currentTarget.value = "";
-      return;
-    }
-
-    if (valid.length > 1 && !valid.every(isJavaFile)) {
-      setFiles([]);
-      setError_Message(
-        "Multi-file upload is only available for Java (.java) files.",
-      );
-      setIsErrorMessageHidden(false);
-      event.currentTarget.value = "";
       return;
     }
 
     setIsErrorMessageHidden(true);
     setSubmissionMethod("upload");
-    setFiles(valid);
+    setFiles(selected);
+  }
+
+  function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    selectUploadFiles(Array.from(event.currentTarget.files || []));
+    event.currentTarget.value = "";
   }
 
   // Returns submission details for this view.
@@ -1702,18 +1702,13 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
       return;
     }
 
-    if (submissionFiles.length > 1 && !submissionFiles.every(isJavaFile)) {
-      setError_Message(
-        "Multi-file upload is only available for Java (.java) files.",
-      );
-      setIsErrorMessageHidden(false);
-      return;
-    }
-
-    if (submissionFiles.some((f) => !isAllowedFileName(f.name))) {
-      setError_Message("Only .py, .java, .c, or .rkt files are allowed.");
-      setIsErrorMessageHidden(false);
-      return;
+    if (submissionMethod === "upload") {
+      const error = uploadFilesError(submissionFiles);
+      if (error) {
+        setError_Message(error);
+        setIsErrorMessageHidden(false);
+        return;
+      }
     }
 
     const isCurrent = beginScopedRequest("submit");
@@ -1737,7 +1732,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
         setError_Message("Missing checkpoint id.");
         setIsErrorMessageHidden(false);
         submitInFlightRef.current = false;
-          setIsLoading(false);
+        setIsLoading(false);
         return;
       }
 
@@ -1835,11 +1830,11 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
         setError_Message(err.response?.data?.message || "Upload failed.");
         setIsErrorMessageHidden(false);
         submitInFlightRef.current = false;
-          setIsLoading(false);
+        setIsLoading(false);
       });
   }
 
-  const CODE_ICON_RE = /\.(py|java|c|h|rkt|scm|cpp)$/i;
+  const CODE_ICON_RE = /\.(py|java|h|cpp)$/i;
   const TEXT_ICON_RE = /\.(txt|md|pdf|doc|docx)$/i;
 
   // Returns file icon for this view.
@@ -2508,6 +2503,8 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                         onSourceChange={setPythonSource}
                         onRun={runPythonProgram}
                       />
+                    ) : uploadUnavailable ? (
+                      <p role="status">{uploadUnavailableMessage}</p>
                     ) : (
                       <div
                         className={`file-drop-area ${isCoolingDown ? "is-cooldown-locked" : ""}`}
@@ -2518,42 +2515,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                         }}
                         onDrop={(e) => {
                           e.preventDefault();
-
-                          if (passedAllTests || isCoolingDown) return;
-
-                          const dropped = Array.from(e.dataTransfer.files || []);
-                          const valid = dropped.filter((f) =>
-                            isAllowedFileName(f.name),
-                          );
-
-                          if (dropped.length && valid.length === 0) {
-                            setError_Message(
-                              "Only .py, .java, .c, or .rkt files are allowed.",
-                            );
-                            setIsErrorMessageHidden(false);
-                            return;
-                          }
-
-                          if (dropped.length !== valid.length) {
-                            setError_Message(
-                              "Only .py, .java, .c, or .rkt files are allowed.",
-                            );
-                            setIsErrorMessageHidden(false);
-                            return;
-                          }
-
-                          if (valid.length > 1 && !valid.every(isJavaFile)) {
-                            setFiles([]);
-                            setError_Message(
-                              "Multi-file upload is only available for Java (.java) files.",
-                            );
-                            setIsErrorMessageHidden(false);
-                            return;
-                          }
-
-                          setIsErrorMessageHidden(true);
-                          setSubmissionMethod("upload");
-                          setFiles(valid);
+                          selectUploadFiles(Array.from(e.dataTransfer.files));
                         }}
                       >
                         {!files.length ? (
@@ -2561,7 +2523,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                             <input
                               type="file"
                               className="file-input"
-                              accept=".py,.java,.c,.rkt"
+                              accept={uploadExtension || ".py,.java"}
                               multiple
                               disabled={passedAllTests || isCoolingDown}
                               onChange={handleFileChange}
@@ -2577,7 +2539,11 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                                 <span className="browse-text">browse</span>
                               </p>
                               <p className="file-drop-hint">
-                                Multi-file upload is supported for Java only.
+                                {uploadExtension === ".py"
+                                  ? "Upload one or more .py files. Use main.py as the entry file when uploading multiple files."
+                                  : uploadExtension === ".java"
+                                    ? "Upload one or more .java files."
+                                    : "Upload one or more .py files or one or more .java files."}
                               </p>
                             </div>
                           </>
@@ -2625,7 +2591,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                       </div>
                     )}
 
-                    {submissionMethod === "upload" && isCooldownStateLoading && !passedAllTests ? (
+                    {submissionMethod === "upload" && !uploadUnavailable && isCooldownStateLoading && !passedAllTests ? (
                       <div
                         className="submission-cooldown-lock is-checking"
                         role="status"
@@ -2637,7 +2603,7 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                           <p>Verifying whether this project is ready for another submission.</p>
                         </div>
                       </div>
-                    ) : submissionMethod === "upload" && isCoolingDown && !passedAllTests ? (
+                    ) : submissionMethod === "upload" && !uploadUnavailable && isCoolingDown && !passedAllTests ? (
                       <div
                         className="submission-cooldown-lock"
                         role="status"
@@ -2728,10 +2694,10 @@ const StudentUpload = ({ initialSection }: StudentUploadProps = {}) => {
                       </span>
                       <span>
                         {isCooldownStateLoading
-                            ? "Checking Cooldown"
-                            : isCoolingDown
-                              ? "Cooling Down"
-                              : "Submit program"}
+                          ? "Checking Cooldown"
+                          : isCoolingDown
+                            ? "Cooling Down"
+                            : "Submit program"}
                       </span>
                     </button>
                   </div>

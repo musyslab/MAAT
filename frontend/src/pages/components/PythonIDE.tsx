@@ -315,8 +315,8 @@ const PythonIDE = ({
       setIsWaitingForInput(false);
       setRunError(
         error?.response?.data?.message ||
-          error?.message ||
-          "The program could not be run.",
+        error?.message ||
+        "The program could not be run.",
       );
     } finally {
       if (runId === executionRef.current.id) {
@@ -407,15 +407,15 @@ const PythonIDE = ({
   const lintMessage =
     lintSummary.errors > 0 || lintSummary.warnings > 0
       ? [
-          lintSummary.errors > 0
-            ? formatIssueCount(lintSummary.errors, "error")
-            : "",
-          lintSummary.warnings > 0
-            ? formatIssueCount(lintSummary.warnings, "warning")
-            : "",
-        ]
-          .filter(Boolean)
-          .join(", ")
+        lintSummary.errors > 0
+          ? formatIssueCount(lintSummary.errors, "error")
+          : "",
+        lintSummary.warnings > 0
+          ? formatIssueCount(lintSummary.warnings, "warning")
+          : "",
+      ]
+        .filter(Boolean)
+        .join(", ")
       : "No issues found";
 
   // Renders the interface using the current data and interaction state.
@@ -440,9 +440,8 @@ const PythonIDE = ({
           <span className="maat-python-ide__filename-label">File name</span>
           <input
             type="text"
-            className={`maat-python-ide__filename-input ${
-              filenameIsValid ? "" : "is-invalid"
-            }`}
+            className={`maat-python-ide__filename-input ${filenameIsValid ? "" : "is-invalid"
+              }`}
             value={filename}
             maxLength={128}
             disabled={disabled || isRunning}
@@ -452,9 +451,8 @@ const PythonIDE = ({
           />
           <span
             id="maat-python-ide-filename-help"
-            className={`maat-python-ide__filename-help ${
-              filenameIsValid ? "" : "is-invalid"
-            }`}
+            className={`maat-python-ide__filename-help ${filenameIsValid ? "" : "is-invalid"
+              }`}
           >
             {filenameIsValid
               ? "Ready to submit as a Python file."
@@ -550,9 +548,8 @@ const PythonIDE = ({
           </div>
 
           <div
-            className={`maat-python-ide__console ${
-              runError ? "has-error" : ""
-            }`}
+            className={`maat-python-ide__console ${runError ? "has-error" : ""
+              }`}
             role="region"
             aria-labelledby="maat-python-ide-console-title"
             aria-live="polite"

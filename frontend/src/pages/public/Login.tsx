@@ -133,9 +133,9 @@ function Login() {
   const storedToken = localStorage.getItem("AUTOTA_AUTH_TOKEN");
   const initialLoggedIn = Boolean(
     storedToken &&
-      storedToken.trim() &&
-      storedToken.trim().toLowerCase() !== "null" &&
-      storedToken.trim().toLowerCase() !== "undefined"
+    storedToken.trim() &&
+    storedToken.trim().toLowerCase() !== "null" &&
+    storedToken.trim().toLowerCase() !== "undefined"
   );
 
   // Keeps the values that drive this component’s display and user interactions in React state.
@@ -390,10 +390,10 @@ function Login() {
 
     const newLectureOptions = selectedClass
       ? selectedClass.lectures.map((lecture) => ({
-          key: lecture.id,
-          text: lecture.name,
-          value: lecture.id,
-        }))
+        key: lecture.id,
+        text: lecture.name,
+        value: lecture.id,
+      }))
       : [];
 
     setClassId(value);

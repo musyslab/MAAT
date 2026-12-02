@@ -1197,7 +1197,7 @@ export default function DiffView(props: DiffViewProps) {
             const renderCell = (text: string, kind: DiffCellKind, segs?: Seg[]) => {
                 const cls = kind === 'del-header' ? 'del header'
                     : kind === 'add-header' ? 'add header'
-                    : kind === 'meta' ? 'meta header' : kind
+                        : kind === 'meta' ? 'meta header' : kind
                 const paired = row.leftKind === 'del' && row.rightKind === 'add'
                 // Renders the interface using the current data and interaction state.
                 return (

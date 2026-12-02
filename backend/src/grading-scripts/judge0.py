@@ -5,7 +5,7 @@ Judge0 execution helpers.
 Key behavior:
   - Uses Judge0 "Multi-file program" (language_id=89) and sends ALL files via `additional_files` zip.
   - For Java, compiles all .java files and runs a selected main class (optionally overridden by entry_class).
-  - For C/C++, compiles all sources into ./main and runs it.
+  - For C++, compiles all sources into ./main and runs it.
   - For Python, runs a selected entry .py file (optionally overridden by entry_class).
 
 Judge0 multi-file programs require scripts named `run` (required) and `compile` (optional) in the zip root.
@@ -170,22 +170,17 @@ def detect_language_kind(language: str) -> str:
         return "python"
     if "c++" in lang or "cpp" in lang:
         return "cpp"
-    if lang == "c":
-        return "c"
     return lang or "unknown"
 
 
-def allowed_exts_for_language(kind: str) -> Optional[set]:
+def allowed_exts_for_language(kind: str) -> set[str]:
     if kind == "java":
         return {".java"}
     if kind == "python":
         return {".py", ".pyw"}
     if kind == "cpp":
         return {".cpp", ".cxx", ".cc", ".hpp", ".h"}
-    if kind == "c":
-        return {".c", ".h"}
-    # Fail-safe: only common source files (avoid docs/images/archives)
-    return {".py", ".pyw", ".java", ".c", ".h", ".hpp", ".cpp", ".cxx", ".cc"}
+    return set()
 
 
 def read_text_file(path: str) -> str:
@@ -216,9 +211,7 @@ def collect_student_files(student_path: str, kind: str) -> List[Tuple[str, bytes
                     continue
                 rel = os.path.relpath(full, base).replace("\\", "/")
                 _, ext = os.path.splitext(fn)
-                if ext.lower() in BINARY_EXTENSIONS_DENYLIST:
-                    continue
-                if allowed is not None and ext.lower() not in allowed:
+                if ext.lower() not in allowed:
                     continue
 
                 content = read_text_file(full)
@@ -226,10 +219,9 @@ def collect_student_files(student_path: str, kind: str) -> List[Tuple[str, bytes
     else:
         fn = os.path.basename(student_path)
         _, ext = os.path.splitext(fn)
-        if ext.lower() not in BINARY_EXTENSIONS_DENYLIST:
-            if allowed is None or ext.lower() in allowed:
-                content = read_text_file(student_path)
-                out.append((fn, content.encode("utf-8", errors="replace")))
+        if ext.lower() in allowed:
+            content = read_text_file(student_path)
+            out.append((fn, content.encode("utf-8", errors="replace")))
 
     return out
 
@@ -482,15 +474,6 @@ def build_compile_and_run_scripts(kind: str, student_relpaths: List[str], entry_
             "set -e\n"
             "java {MAIN_CLASS}\n"
         )
-        return compile_script, run_script, None
-
-    if kind == "c":
-        compile_script = (
-            "#!/usr/bin/env bash\n"
-            "set -e\n"
-            "find . -name '*.c' -print0 | xargs -0 gcc -std=c11 -O2 -Wall -Wextra -o main\n"
-        )
-        run_script = "#!/usr/bin/env bash\nset -e\n./main\n"
         return compile_script, run_script, None
 
     if kind == "cpp":

@@ -14,6 +14,11 @@ from sqlalchemy import and_
 from datetime import datetime
 from src.core.constants import GRADING_SCRIPT_PATH, chicago_now
 from src.core.constants import to_chicago_datetime
+from src.core.source_files import (
+    ALLOWED_SOURCE_EXTS,
+    GRADER_UPLOAD_EXTENSIONS,
+    solution_language,
+)
 from src.core.models import DefaultContentImports
 from src.core.models import Projects
 from src.core.models import Checkpoints
@@ -29,53 +34,32 @@ from typing import Dict
 from sqlalchemy import func
 
 
-# Normalize stored language names for the external grader configuration.
-
 def normalize_grader_language(language: str, solution_root: str = "") -> str:
-    """
-    Convert the project language stored/displayed by the app into the token
-    expected by the bundled grader. The UI stores Python as "python", but
-    the grader's language switch uses "py".
-    """
+    """Resolve grader tokens from the language or solution files."""
     raw = str(language or "").strip().lower()
-    aliases = {
-        "python": "py",
-        "python3": "py",
-        "py": "py",
-        "java": "java",
-        "c": "c",
-        "racket": "racket",
-        "rkt": "racket",
-        "scheme": "racket",
-        "scm": "racket",
-    }
-    # Handle the case where raw in aliases.
-    if raw in aliases:
-        return aliases[raw]
-
+    aliases = {"python": "py", "python3": "py", "py3": "py", "py": "py", "java": "java"}
+    kind = aliases.get(raw)
+    candidates = set()
     try:
-        candidates = []
         if solution_root and os.path.isdir(solution_root):
-            candidates = [os.path.splitext(name)[1].lower() for name in os.listdir(solution_root)]
+            with os.scandir(solution_root) as files:
+                candidates = {
+                    os.path.splitext(file.name)[1].lower() for file in files if file.is_file()
+                }
         elif solution_root:
-            candidates = [os.path.splitext(solution_root)[1].lower()]
-
-        # Handle the case where '.py' in candidates.
-        if ".py" in candidates:
-            return "py"
-        # Handle the case where '.java' in candidates.
-        if ".java" in candidates:
-            return "java"
-        # Handle the case where '.c' in candidates.
-        if ".c" in candidates:
-            return "c"
-        # Handle the case where '.rkt' in candidates or '.scm' in candidates.
-        if ".rkt" in candidates or ".scm" in candidates:
-            return "racket"
-    # Ignore this failure and allow the surrounding operation to continue.
-    except Exception:
+            candidates = {os.path.splitext(solution_root)[1].lower()}
+    except OSError:
         pass
 
+    supported = {token for token, ext in GRADER_UPLOAD_EXTENSIONS.items() if ext in candidates}
+    if ".pyw" in candidates:
+        supported.add("py")
+    if kind:
+        return kind
+    if "py" in supported:
+        return "py"
+    if "java" in supported:
+        return "java"
     return raw or "py"
 
 
@@ -142,7 +126,17 @@ class AssignmentRepository:
                 )
             return matches[0]
 
-        source, pdf, cases_file = single(".py"), single(".pdf"), single(".json")
+        sources = sorted(
+            (p for p in files if p.suffix.lower() in ALLOWED_SOURCE_EXTS),
+            key=lambda p: p.name,
+        )
+        try:
+            language = solution_language([p.name for p in sources])
+        except ValueError as exc:
+            raise ValueError(f"{item['key']}: {exc}") from exc
+        preferred_name = "main.py" if language == "python" else "main.java"
+        source = next((p for p in sources if p.name.lower() == preferred_name), sources[0])
+        pdf, cases_file = single(".pdf"), single(".json")
         presentation = single(".pdf", [p for p in item["path"].parent.iterdir() if p.is_file()])
         cases = json.loads(cases_file.read_text(encoding="utf-8-sig"))
         # Reject this case with the exception below.
@@ -162,9 +156,9 @@ class AssignmentRepository:
             ):
                 raise ValueError(f"{item['key']}: invalid testcase or duplicate order")
             orders.add(case["order"])
-        return source, pdf, cases_file, presentation, cases
+        return source, language, pdf, presentation, cases
 
-    def default_expected_output(self, source, input_data, project_id, class_id, item):
+    def default_expected_output(self, source_root, language, input_data, project_id, class_id, item):
         """Build an imported testcase transcript with the same grader used for manual cases."""
         # Launch the external command with the execution options below.
         result = subprocess.run(
@@ -172,9 +166,9 @@ class AssignmentRepository:
                 sys.executable,
                 GRADING_SCRIPT_PATH,
                 "ADMIN",
-                "py",
+                normalize_grader_language(language),
                 input_data,
-                str(source.parent.resolve()),
+                str(source_root.resolve()),
                 "[]",
                 str(project_id),
                 str(class_id),
@@ -182,7 +176,7 @@ class AssignmentRepository:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            cwd=str(source.parent),
+            cwd=str(source_root),
             timeout=60,
         )
         # Reject this case with the exception below.
@@ -279,8 +273,7 @@ class AssignmentRepository:
             for key, row in existing.items():
                 if key in catalog:
                     modules[catalog[key]["module"]] = modules_by_id.get(row.ModuleId)
-            # Process each (item, (source, pdf, cases_file, presentation, cases)) from validated.
-            for item, (source, pdf, cases_file, presentation, cases) in validated:
+            for item, (source, language, pdf, presentation, cases) in validated:
                 module = modules.get(item["module"])
                 if module is None:
                     module = Modules(
@@ -301,7 +294,7 @@ class AssignmentRepository:
                         ModuleId=module.Id,
                         Name=item["module"],
                         FirstName=item["module"],
-                        Language="python",
+                        Language=language,
                         AdditionalFilePath="[]",
                     )
                     # Stage the new records in the current database transaction.
@@ -335,7 +328,7 @@ class AssignmentRepository:
                         Enabled=True,
                         Name=name,
                         FirstName=name,
-                        Language="python",
+                        Language=language,
                         AdditionalFilePath="[]",
                     )
                     # Stage the new records in the current database transaction.
@@ -346,12 +339,12 @@ class AssignmentRepository:
                 # Upload endpoints create private version directories on edits.
                 target.solutionpath = str(source.parent.resolve())
                 target.AsnDescriptionPath = str(pdf.resolve())
-                target.Language = "python"
+                target.Language = language
                 # Process each case from sorted(cases, key=lambda case: case['order']).
                 for case in sorted(cases, key=lambda case: case["order"]):
                     input_data = case["input"].replace("\r\n", "\n").replace("\r", "\n")
                     output = self.default_expected_output(
-                        source, input_data, project.Id, cls.Id, item
+                        source.parent, language, input_data, project.Id, cls.Id, item
                     )
                     # Stage the new records in the current database transaction.
                     db.session.add(
@@ -1289,6 +1282,11 @@ class AssignmentRepository:
         add_path = self.expand_additional_paths(add_path, project_base)
 
         if recompute_output:
+            language = normalize_grader_language(
+                (pp.Language if (pp and pp.Language) else project.Language), project_base
+            )
+            if language not in GRADER_UPLOAD_EXTENSIONS:
+                raise ValueError("Replace the solution with Python (.py) or Java (.java) files.")
             # Launch the external command with the execution options below.
             try:
                 result = subprocess.run(
@@ -1296,9 +1294,7 @@ class AssignmentRepository:
                         sys.executable,
                         GRADING_SCRIPT_PATH,
                         "ADMIN",
-                        normalize_grader_language(
-                            (pp.Language if (pp and pp.Language) else project.Language), project_base
-                        ),
+                        language,
                         input_data,
                         project_base,
                         add_path,

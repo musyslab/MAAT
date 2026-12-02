@@ -131,7 +131,7 @@ interface RewardMath {
 
 // Builds the authorization header used by authenticated API requests.
 const authHeader = () => ({
-  ...(window.location.pathname.includes("/student-preview") ? { "X-MAAT-Test-User": "1" } : {}),
+    ...(window.location.pathname.includes("/student-preview") ? { "X-MAAT-Test-User": "1" } : {}),
     Authorization: `Bearer ${localStorage.getItem("AUTOTA_AUTH_TOKEN")}`,
 });
 

@@ -8,6 +8,7 @@ before presenting these records through HTTP endpoints."""
 from collections import defaultdict
 import json
 from src.core.database import db
+from src.core.source_files import ALLOWED_SOURCE_EXTS
 from src.core.models import CheckpointGrades
 from src.core.models import MainAssignmentGrades
 from src.core.models import StudentSuggestions
@@ -128,7 +129,7 @@ class SubmissionRepository:
                 name
                 for name in os.listdir(code_path)
                 if os.path.isfile(os.path.join(code_path, name))
-                and os.path.splitext(name)[1].lower() in {".py", ".java", ".c", ".h", ".rkt", ".scm"}
+                and os.path.splitext(name)[1].lower() in ALLOWED_SOURCE_EXTS
             )
             # Return an empty or negative result when this guard matches.
             if not filenames:

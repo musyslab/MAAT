@@ -220,7 +220,7 @@
     gap: 1rem;
     margin-bottom: 0.65rem;
 
-    > div:first-child {
+    >div:first-child {
       display: grid;
       gap: 0.12rem;
     }
@@ -782,6 +782,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .student-upload-program-source__option,
   .maat-python-ide__filename-input,
   .maat-python-ide__run-button,

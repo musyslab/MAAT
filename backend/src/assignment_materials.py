@@ -14,6 +14,7 @@ from src.core.models import Classes
 import os
 from src.core.models import Modules
 from src.core.constants import GRADING_SCRIPT_PATH, chicago_now
+from src.core.source_files import ALLOWED_SOURCE_EXTS, solution_language
 from src.core.database import db
 from src.core.models import Projects
 from src.core.models import Checkpoints
@@ -46,9 +47,6 @@ from dependency_injector.wiring import Provide
 from dependency_injector.wiring import inject
 
 # Policy constants for projects.
-
-
-ALLOWED_SOURCE_EXTS = {".py", ".c", ".java", ".rkt"}
 
 
 ALLOWED_PRESENTATION_EXTS = {".pdf", ".ppt", ".pptx"}
@@ -1810,11 +1808,18 @@ def edit_checkpoint_project_files(
     if not pp or pp.ProjectId != pid:
         return make_response({"message": "Checkpoint not found"}, HTTPStatus.NOT_FOUND)
 
-    solution_uploads = {
-        safe_name(upload.filename): upload
+    solution_entries = [
+        (safe_name(upload.filename), upload)
         for upload in request.files.getlist("solutionFiles")
         if upload and upload.filename
-    }
+    ]
+    checkpoint_language = getattr(pp, "Language", "") or getattr(proj, "Language", "")
+    if solution_entries:
+        try:
+            checkpoint_language = solution_language([name for name, _ in solution_entries])
+        except ValueError as exc:
+            return make_response({"message": str(exc)}, HTTPStatus.BAD_REQUEST)
+    solution_uploads = dict(solution_entries)
     description_upload = request.files.get("assignmentdesc")
     additional_uploads = {
         safe_name(upload.filename): upload
@@ -1838,15 +1843,6 @@ def edit_checkpoint_project_files(
             return make_response({"message": "No selected solution files"}, HTTPStatus.BAD_REQUEST)
     if not description_upload and not os.path.isfile(saved_description):
         return make_response({"message": "No assignment description file"}, HTTPStatus.BAD_REQUEST)
-
-    uploaded_exts = set()
-    for name in solution_uploads:
-        ext = os.path.splitext(name)[1].lower()
-        if ext not in ALLOWED_SOURCE_EXTS:
-            return make_response(
-                {"message": f"Unsupported file type: {ext}"}, HTTPStatus.BAD_REQUEST
-            )
-        uploaded_exts.add(ext)
 
     desc_name = (
         safe_name(description_upload.filename)
@@ -1885,30 +1881,6 @@ def edit_checkpoint_project_files(
             break
         except FileExistsError:
             timestamp += timedelta(seconds=1)
-
-    requested_language = (request.form.get("language", "") or "").strip().lower()
-    language_aliases = {
-        "python": "python",
-        "python3": "python",
-        "py": "python",
-        "java": "java",
-        "c": "c",
-    }
-
-    inferred_language = ""
-    if ".java" in uploaded_exts:
-        inferred_language = "java"
-    elif ".py" in uploaded_exts:
-        inferred_language = "python"
-    elif ".c" in uploaded_exts:
-        inferred_language = "c"
-
-    checkpoint_language = (
-        language_aliases.get(requested_language)
-        or inferred_language
-        or getattr(pp, "Language", "")
-        or getattr(proj, "Language", "")
-    )
 
     desc_path = os.path.join(base_dir, desc_name)
     try:
